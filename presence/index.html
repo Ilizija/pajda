@@ -21,8 +21,23 @@ const sprites=palette.map((rgb,i)=>{
  const lit=rgb.map(v=>Math.round(v*.55+255*.45)),dark=rgb.map(v=>Math.round(v*(.25+.45*t)));
  const shade=q.createRadialGradient(43,42,1,49,49,15);shade.addColorStop(0,'rgb('+lit.map(v=>Math.round(v*.45+255*.55)).join(',')+')');shade.addColorStop(.26,'rgb('+lit.join(',')+')');shade.addColorStop(.68,'rgb('+rgb.join(',')+')');shade.addColorStop(1,'rgb('+dark.join(',')+')');q.beginPath();q.arc(48,48,11,0,Math.PI*2);q.fillStyle=shade;q.fill();return a});
 function resize(){dpr=Math.min(devicePixelRatio||1,1.6);W=innerWidth;H=innerHeight;c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);g.setTransform(dpr,0,0,dpr,0,0);R=Math.min(W,H)*.32}addEventListener('resize',resize);resize();
-async function stop(){active=false;stream?.getTracks().forEach(t=>t.stop());try{src?.disconnect()}catch{}if(ctx&&ctx.state!=='closed')await ctx.close().catch(()=>{});ctx=null;an=null;stream=null;src=null;setMic(false);s.textContent='';reveal()}
-b.onclick=async()=>{b.disabled=true;try{if(active){await stop();return}if(!navigator.mediaDevices?.getUserMedia)throw Error('Microphone requires HTTPS and permission.');ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});await ctx.resume();an=ctx.createAnalyser();an.fftSize=4096;an.smoothingTimeConstant=0;an.minDecibels=-100;an.maxDecibels=-10;src=ctx.createMediaStreamSource(stream);src.connect(an);wave=new Float32Array(an.fftSize);freq=new Float32Array(an.frequencyBinCount);ranges.length=0;for(let i=0;i<BANDS;i++){const a=35*Math.pow(400,i/BANDS),z=35*Math.pow(400,(i+1)/BANDS),lo=Math.min(freq.length-1,Math.max(1,Math.floor(a*an.fftSize/ctx.sampleRate))),hi=Math.min(freq.length-1,Math.max(lo,Math.floor(z*an.fftSize/ctx.sampleRate)));ranges.push([lo,hi])}floor=.0015;band.fill(0);active=true;setMic(true);s.textContent='';reveal()}catch(e){await stop();s.textContent=e.message||'Microphone unavailable'}finally{b.disabled=false}};
+// Keep the display awake only while the live visualizer is active and visible.
+let wakeLock=null,wakePending=false;
+async function keepAwake(){
+ if(!active||document.visibilityState!=='visible'||!navigator.wakeLock||wakePending||(wakeLock&&!wakeLock.released))return;
+ wakePending=true;
+ try{
+  const lock=await navigator.wakeLock.request('screen');
+  if(!active||document.visibilityState!=='visible'){await lock.release();return}
+  wakeLock=lock;
+  lock.addEventListener('release',()=>{if(wakeLock===lock)wakeLock=null});
+ }catch{}finally{wakePending=false}
+}
+function releaseAwake(){const lock=wakeLock;wakeLock=null;if(lock&&!lock.released)lock.release().catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake();else releaseAwake()});
+document.addEventListener('fullscreenchange',keepAwake);
+async function stop(){active=false;releaseAwake();stream?.getTracks().forEach(t=>t.stop());try{src?.disconnect()}catch{}if(ctx&&ctx.state!=='closed')await ctx.close().catch(()=>{});ctx=null;an=null;stream=null;src=null;setMic(false);s.textContent='';reveal()}
+b.onclick=async()=>{b.disabled=true;try{if(active){await stop();return}if(!navigator.mediaDevices?.getUserMedia)throw Error('Microphone requires HTTPS and permission.');ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});await ctx.resume();an=ctx.createAnalyser();an.fftSize=4096;an.smoothingTimeConstant=0;an.minDecibels=-100;an.maxDecibels=-10;src=ctx.createMediaStreamSource(stream);src.connect(an);wave=new Float32Array(an.fftSize);freq=new Float32Array(an.frequencyBinCount);ranges.length=0;for(let i=0;i<BANDS;i++){const a=35*Math.pow(400,i/BANDS),z=35*Math.pow(400,(i+1)/BANDS),lo=Math.min(freq.length-1,Math.max(1,Math.floor(a*an.fftSize/ctx.sampleRate))),hi=Math.min(freq.length-1,Math.max(lo,Math.floor(z*an.fftSize/ctx.sampleRate)));ranges.push([lo,hi])}floor=.0015;band.fill(0);active=true;setMic(true);s.textContent='';reveal();keepAwake()}catch(e){await stop();s.textContent=e.message||'Microphone unavailable'}finally{b.disabled=false}};
 // The measured spectrum is the source of movement. No beat prediction,
 // peak hold, adaptive decay, or cascaded particle animation.
 function sound(dt){
@@ -144,5 +159,5 @@ try{const saved=JSON.parse(localStorage.getItem('ilizija.sound.v1')||'null');if(
 for(const k of editable){document.getElementById(k).addEventListener('input',e=>{cfg[k]=Number(e.target.value);document.getElementById(k+'Out').textContent=cfg[k];preset.value='custom';save();reveal()})}
 preset.onchange=()=>{if(preset.value==='custom')return;Object.assign(cfg,defaults,presets[preset.value]);sync();save();reveal()};document.querySelector('#reset').onclick=()=>{Object.assign(cfg,defaults);preset.value='cinema';sync();save()};sync();
 
-requestAnimationFrame(draw);addEventListener('pagehide',()=>{stream?.getTracks().forEach(t=>t.stop());ctx?.close().catch(()=>{})});
+requestAnimationFrame(draw);addEventListener('pagehide',()=>{active=false;releaseAwake();stream?.getTracks().forEach(t=>t.stop());ctx?.close().catch(()=>{})});
 </script></body></html>
