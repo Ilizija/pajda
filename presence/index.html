@@ -5,7 +5,7 @@ function setMic(on){b.innerHTML=on?"<svg viewBox=\"0 0 24 24\" width=\"20\" heig
 const defaults={"gain":1.65,"attack":1,"release":1,"scale":1,"core":1,"reach":1,"light":1,"bloom":1,"tip":1,"center":1,"rotation":1,"depth":1,"bass":1,"mid":1,"high":1,"treble":1,"density":256,"heat":1,"origin":1},cfg={...defaults};
 const editable=["gain","attack","release","scale","reach","light","density"];
 const clamp=x=>Math.max(0,Math.min(1,x)),mix=(a,b,t)=>a+(b-a)*t,approach=(a,b,k,dt)=>mix(a,b,1-Math.exp(-k*dt));
-let W,H,R,dpr,ctx,an,stream,src,wave,freq,active=false,level=0,floor=.0015,last=0,rot=0,heat=0;
+let W,H,R,dpr,ctx,an,stream,src,wave,freq,active=false,level=0,floor=.0015,last=0,rot=0,heat=0,vocal=0;
 const BANDS=64,band=new Float32Array(BANDS),ranges=[];
 const points=Array.from({length:N},(_,i)=>{const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),a=i*Math.PI*(3-Math.sqrt(5)),h=((i+1)*.61803398875)%1;return{x:r*Math.cos(a),y,z:r*Math.sin(a),h,k:(i*37)%BANDS,stretch:0,temperature:0}});
 // Pitch range defines the base color; energy defines temperature, independently.
@@ -26,7 +26,7 @@ b.onclick=async()=>{b.disabled=true;try{if(active){await stop();return}if(!navig
 // The measured spectrum is the source of movement. No beat prediction,
 // peak hold, adaptive decay, or cascaded particle animation.
 function sound(dt){
- let target=0,gateStrength=0,maxBand=0;
+ let target=0,gateStrength=0,maxBand=0,voiceTarget=0;
  const sens=cfg.gain;
  const gainDb=20*Math.log10(sens);
  if(active&&an){
@@ -38,6 +38,19 @@ function sound(dt){
   const excess=Math.max(0,rms-gate);
   gateStrength=clamp(excess*sens*180);
   target=clamp(1-Math.exp(-excess*22*sens));
+  // Voice-weighted energy: speech fundamentals and formant region.
+  // This is a frequency proxy, not separation of singers from instruments.
+  let voicePower=0,totalPower=0;
+  const hz=ctx.sampleRate/an.fftSize;
+  for(let k=Math.ceil(45/hz);k<Math.min(freq.length,Math.ceil(7000/hz));k++){
+   const f=k*hz, power=Math.pow(10,Math.max(-110,freq[k])/10);
+   totalPower+=power;
+   const w=f<100?0:f<250?(f-100)/150:f<2600?1:f<4000?(4000-f)/1400:0;
+   voicePower+=power*w;
+  }
+  const share=voicePower/Math.max(1e-12,totalPower);
+  voiceTarget=clamp((1-Math.exp(-Math.sqrt(voicePower)*90*sens))*Math.pow(share,.6)*gateStrength);
+
  }
  for(let j=0;j<BANDS;j++){
   let wanted=0;
@@ -58,17 +71,18 @@ function sound(dt){
  }
  level=approach(level,target,32,dt);
  heat=maxBand;
+ vocal=approach(vocal,voiceTarget,voiceTarget>vocal?32:26,dt);
  m.style.width=(level*100).toFixed(1)+'%';
 }
 function draw(ms){requestAnimationFrame(draw);const t=ms/1000,dt=Math.min(.05,Math.max(.001,(ms-last)/1000||.016));last=ms;sound(dt);rot+=dt*.075*cfg.rotation;const cs=Math.cos(rot),sn=Math.sin(rot),tilt=.12*Math.sin(t*.14),ct=Math.cos(tilt),st=Math.sin(tilt),cx=W/2,cy=H*.48,r=R*.40*cfg.scale*cfg.core;
 g.globalCompositeOperation='source-over';g.fillStyle='#050308';g.fillRect(0,0,W,H);// Near-black space: the light originates at a single compact nucleus.
 const energy=band.reduce((sum,v)=>sum+v*v,0)/BANDS;
-const ignition=clamp(Math.sqrt(energy)*.7+heat*.3);
-const nucleus=Math.max(2,r*(.045+.12*ignition));
+const ignition=vocal;
+const nucleus=Math.max(2,r*(.035+.13*ignition));
 const bloom=g.createRadialGradient(cx,cy,0,cx,cy,nucleus*5);
-bloom.addColorStop(0,'rgba(255,248,235,'+(.12+.88*ignition)+')');
-bloom.addColorStop(.12,'rgba(220,175,255,'+(.08+.65*ignition)+')');
-bloom.addColorStop(.35,'rgba(123,63,255,'+(.025+.16*ignition)+')');
+bloom.addColorStop(0,'rgba(255,248,235,'+(.025+.975*ignition)+')');
+bloom.addColorStop(.12,'rgba(220,175,255,'+(.015+.65*ignition)+')');
+bloom.addColorStop(.35,'rgba(123,63,255,'+(.004+.16*ignition)+')');
 bloom.addColorStop(1,'rgba(60,20,100,0)');
 g.fillStyle=bloom;g.fillRect(cx-nucleus*5,cy-nucleus*5,nucleus*10,nucleus*10);
 // True 3D coordinates with separate perspective projections of roots and tips.
@@ -104,14 +118,14 @@ for(const p of projected){
   g.globalAlpha=p.alpha*(.80+.20*level);
   const ox=mix(p.xx,cx,clamp(p.ext/(r*.75))*cfg.origin),oy=mix(p.yy,cy,clamp(p.ext/(r*.75))*cfg.origin);
   const line=g.createLinearGradient(ox,oy,p.tx,p.ty);
-  line.addColorStop(0,'rgba(255,243,255,.88)');line.addColorStop(.10,'rgba('+rgb+',.98)');line.addColorStop(.68,'rgba('+rgb+',.94)');line.addColorStop(1,'rgba('+rgb+',1)');
-  g.strokeStyle=line;g.beginPath();g.moveTo(ox,oy);g.lineTo(p.tx,p.ty);g.globalCompositeOperation='lighter';g.lineWidth=2.8+p.temperature*2;g.globalAlpha=clamp(p.alpha*.12*cfg.bloom);g.stroke();g.lineWidth=.65+.65*p.depth+p.temperature*.35;g.globalAlpha=clamp(p.alpha*cfg.light);g.stroke();g.globalCompositeOperation='source-over';
+  line.addColorStop(0,'rgba(255,243,255,'+(.08+.80*vocal)+')');line.addColorStop(.10,'rgba('+rgb+',.98)');line.addColorStop(.68,'rgba('+rgb+',.94)');line.addColorStop(1,'rgba('+rgb+',1)');
+  g.strokeStyle=line;g.beginPath();g.moveTo(ox,oy);g.lineTo(p.tx,p.ty);g.globalCompositeOperation='lighter';g.lineWidth=2.8+p.temperature*2;g.globalAlpha=clamp(p.alpha*.12*cfg.bloom*(.25+.75*vocal));g.stroke();g.lineWidth=.65+.65*p.depth+p.temperature*.35;g.globalAlpha=clamp(p.alpha*cfg.light);g.stroke();g.globalCompositeOperation='source-over';
  }
  g.globalAlpha=p.alpha;g.drawImage(sprites[p.idx],p.tx-p.size/2,p.ty-p.size/2,p.size,p.size);
 }
 g.globalAlpha=1;g.globalCompositeOperation='source-over';
 // Small crisp shared point of origin, layered above the converging rays.
-g.fillStyle='rgba(255,246,255,'+(.12+.88*ignition)+')';g.beginPath();g.arc(cx,cy,Math.max(.8,nucleus*.24),0,Math.PI*2);g.fill();}
+g.fillStyle='rgba(255,246,255,'+(.025+.975*ignition)+')';g.beginPath();g.arc(cx,cy,Math.max(.8,nucleus*.24),0,Math.PI*2);g.fill();}
 
 
 const chrome=document.querySelector('#chrome'),panel=document.querySelector('#settings'),open=document.querySelector('#openSettings'),preset=document.querySelector('#preset');
