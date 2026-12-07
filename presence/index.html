@@ -78,7 +78,7 @@ function draw(ms){requestAnimationFrame(draw);const t=ms/1000,dt=Math.min(.05,Ma
 g.globalCompositeOperation='source-over';g.fillStyle='#050308';g.fillRect(0,0,W,H);// Near-black space: the light originates at a single compact nucleus.
 const energy=band.reduce((sum,v)=>sum+v*v,0)/BANDS;
 const ignition=vocal;
-const nucleus=Math.max(2,r*(.035+.13*ignition));
+const nucleus=Math.max(1,r*(.012+.48*ignition));
 const bloom=g.createRadialGradient(cx,cy,0,cx,cy,nucleus*5);
 bloom.addColorStop(0,'rgba(255,248,235,'+(.025+.975*ignition)+')');
 bloom.addColorStop(.12,'rgba(220,175,255,'+(.015+.65*ignition)+')');
