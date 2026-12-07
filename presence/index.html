@@ -1,12 +1,12 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Presence 001.5 — Music</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Presence 001.6 — Music</title><style>
 *{box-sizing:border-box}body{margin:0;background:#050308;color:#d9d1e9;font:12px system-ui,sans-serif;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%;display:block}header,footer{position:fixed;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:24px;gap:12px}header{top:0;letter-spacing:.22em}footer{bottom:0;flex-wrap:wrap}a{color:#9c8dab;text-decoration:none}button{background:#160e20;color:#eee4ff;border:1px solid #49345f;border-radius:30px;padding:13px 20px;cursor:pointer;font:inherit;letter-spacing:.1em}button:disabled{opacity:.5}#status{color:#a294b6;line-height:1.5}#meter{height:2px;background:linear-gradient(90deg,#5420a5,#af45ff,#ff4e9b,#ff922e);width:0%;position:fixed;bottom:0;left:0}.sense{display:flex;align-items:center;gap:8px;color:#a294b6;font-size:10px;letter-spacing:.1em}input{width:95px;accent-color:#a575ee}#controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap}@media(max-width:550px){header,footer{padding:16px}#controls{width:100%;justify-content:space-between}header{font-size:10px}}
-</style></head><body><canvas id="c"></canvas><header><a href="../">← LAB</a><span>P R E S E N C E / 001.5</span></header><footer><span id="status" role="status">256 particles · resting</span><div id="controls"><label class="sense">SENSITIVITY <input id="gain" aria-label="Microphone sensitivity" type="range" min="0.5" max="3" step=".05" value="1.65"></label><button id="mic">ACTIVATE MICROPHONE</button></div></footer><div id="meter"></div><script>
+</style></head><body><canvas id="c"></canvas><header><a href="../">← LAB</a><span>P R E S E N C E / 001.6</span></header><footer><span id="status" role="status">256 particles · resting</span><div id="controls"><label class="sense">SENSITIVITY <input id="gain" aria-label="Microphone sensitivity" type="range" min="0.5" max="3" step=".05" value="1.65"></label><button id="mic">ACTIVATE MICROPHONE</button></div></footer><div id="meter"></div><script>
 'use strict';
 const N=256,c=document.querySelector('#c'),g=c.getContext('2d'),b=document.querySelector('#mic'),s=document.querySelector('#status'),m=document.querySelector('#meter'),gain=document.querySelector('#gain');
 const clamp=x=>Math.max(0,Math.min(1,x)),mix=(a,b,t)=>a+(b-a)*t,approach=(a,b,k,dt)=>mix(a,b,1-Math.exp(-k*dt));
 let W,H,R,dpr,ctx,an,stream,src,wave,freq,active=false,level=0,hit=0,previous=0,floor=.0015,last=0,rot=0,heat=0,reference=-55,beatPeriod=.5,beatAge=10;
 const BANDS=64,band=new Float32Array(BANDS),rawBand=new Float32Array(BANDS),oldBand=new Float32Array(BANDS),fluxBand=new Float32Array(BANDS),ranges=[];
-const points=Array.from({length:N},(_,i)=>{const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),a=i*Math.PI*(3-Math.sqrt(5)),h=((i+1)*.61803398875)%1;return{x:r*Math.cos(a),y,z:r*Math.sin(a),h,k:(i*37)%BANDS,phase:((i+1)*.56984029)%1*6.283,stretch:0,temperature:0}});
+const points=Array.from({length:N},(_,i)=>{const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),a=i*Math.PI*(3-Math.sqrt(5)),h=((i+1)*.61803398875)%1;return{x:r*Math.cos(a),y,z:r*Math.sin(a),h,k:(i*37)%BANDS,phase:((i+1)*.56984029)%1*6.283,stretch:0,target:0,temperature:0}});
 // Pitch range defines the base color; energy defines temperature, independently.
 const bases=[[77,49,195],[158,52,222],[49,153,238],[63,219,211]];
 const hotStops=[[0,[0,0,0]],[.34,[255,68,110]],[.66,[255,126,33]],[.86,[255,209,94]],[1,[255,246,210]]];
@@ -16,12 +16,12 @@ const color=(v)=>colorFor(1,v);
 const palette=Array.from({length:128},(_,i)=>colorFor(Math.floor(i/32),(i%32)/31));
 const sprites=palette.map((rgb,i)=>{
  const t=(i%32)/31,a=document.createElement('canvas');a.width=a.height=96;const q=a.getContext('2d');
- const glow=q.createRadialGradient(48,48,3,48,48,48);glow.addColorStop(0,'rgba('+rgb.join(',')+','+(.18+.65*t*t)+')');glow.addColorStop(.24,'rgba('+rgb.join(',')+','+(.07+.42*t*t)+')');glow.addColorStop(.55,'rgba('+rgb.join(',')+','+(.018+.14*t*t)+')');glow.addColorStop(1,'rgba('+rgb.join(',')+',0)');q.fillStyle=glow;q.fillRect(0,0,96,96);
+ const glow=q.createRadialGradient(48,48,3,48,48,48);glow.addColorStop(0,'rgba('+rgb.join(',')+','+(.025+.20*t*t)+')');glow.addColorStop(.24,'rgba('+rgb.join(',')+','+(.015+.09*t*t)+')');glow.addColorStop(.55,'rgba('+rgb.join(',')+','+(.004+.025*t*t)+')');glow.addColorStop(1,'rgba('+rgb.join(',')+',0)');q.fillStyle=glow;q.fillRect(0,0,96,96);
  const lit=rgb.map(v=>Math.round(v*.55+255*.45)),dark=rgb.map(v=>Math.round(v*(.25+.45*t)));
- const shade=q.createRadialGradient(43,42,1,49,49,15);shade.addColorStop(0,'rgb('+lit.map(v=>Math.round(v*.45+255*.55)).join(',')+')');shade.addColorStop(.26,'rgb('+lit.join(',')+')');shade.addColorStop(.68,'rgb('+rgb.join(',')+')');shade.addColorStop(1,'rgb('+dark.join(',')+')');q.beginPath();q.arc(48,48,12,0,Math.PI*2);q.fillStyle=shade;q.fill();return a});
+ const shade=q.createRadialGradient(43,42,1,49,49,15);shade.addColorStop(0,'rgb('+lit.map(v=>Math.round(v*.45+255*.55)).join(',')+')');shade.addColorStop(.26,'rgb('+lit.join(',')+')');shade.addColorStop(.68,'rgb('+rgb.join(',')+')');shade.addColorStop(1,'rgb('+dark.join(',')+')');q.beginPath();q.arc(48,48,11,0,Math.PI*2);q.fillStyle=shade;q.fill();return a});
 function resize(){dpr=Math.min(devicePixelRatio||1,1.6);W=innerWidth;H=innerHeight;c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);g.setTransform(dpr,0,0,dpr,0,0);R=Math.min(W,H)*.245}addEventListener('resize',resize);resize();
 async function stop(){active=false;stream?.getTracks().forEach(t=>t.stop());try{src?.disconnect()}catch{}if(ctx&&ctx.state!=='closed')await ctx.close().catch(()=>{});ctx=null;an=null;stream=null;src=null;b.textContent='ACTIVATE MICROPHONE';s.textContent='256 particles · resting'}
-b.onclick=async()=>{b.disabled=true;try{if(active){await stop();return}if(!navigator.mediaDevices?.getUserMedia)throw Error('Microphone requires HTTPS and permission.');ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});await ctx.resume();an=ctx.createAnalyser();an.fftSize=4096;an.smoothingTimeConstant=.08;an.minDecibels=-100;an.maxDecibels=-10;src=ctx.createMediaStreamSource(stream);src.connect(an);wave=new Float32Array(an.fftSize);freq=new Float32Array(an.frequencyBinCount);ranges.length=0;for(let i=0;i<BANDS;i++){const a=35*Math.pow(400,i/BANDS),z=35*Math.pow(400,(i+1)/BANDS),lo=Math.min(freq.length-1,Math.max(1,Math.floor(a*an.fftSize/ctx.sampleRate))),hi=Math.min(freq.length-1,Math.max(lo,Math.floor(z*an.fftSize/ctx.sampleRate)));ranges.push([lo,hi])}floor=.0015;reference=-55;beatAge=10;beatPeriod=.5;band.fill(0);oldBand.fill(0);fluxBand.fill(0);active=true;b.textContent='DISCONNECT';s.textContent='Listening · audio stays on device'}catch(e){await stop();s.textContent=e.message||'Microphone unavailable'}finally{b.disabled=false}};
+b.onclick=async()=>{b.disabled=true;try{if(active){await stop();return}if(!navigator.mediaDevices?.getUserMedia)throw Error('Microphone requires HTTPS and permission.');ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});await ctx.resume();an=ctx.createAnalyser();an.fftSize=4096;an.smoothingTimeConstant=.45;an.minDecibels=-100;an.maxDecibels=-10;src=ctx.createMediaStreamSource(stream);src.connect(an);wave=new Float32Array(an.fftSize);freq=new Float32Array(an.frequencyBinCount);ranges.length=0;for(let i=0;i<BANDS;i++){const a=35*Math.pow(400,i/BANDS),z=35*Math.pow(400,(i+1)/BANDS),lo=Math.min(freq.length-1,Math.max(1,Math.floor(a*an.fftSize/ctx.sampleRate))),hi=Math.min(freq.length-1,Math.max(lo,Math.floor(z*an.fftSize/ctx.sampleRate)));ranges.push([lo,hi])}floor=.0015;reference=-55;beatAge=10;beatPeriod=.5;band.fill(0);oldBand.fill(0);fluxBand.fill(0);active=true;b.textContent='DISCONNECT';s.textContent='Listening · audio stays on device'}catch(e){await stop();s.textContent=e.message||'Microphone unavailable'}finally{b.disabled=false}};
 function sound(dt){
  let target=0,transient=0,lowFlux=0;rawBand.fill(0);beatAge+=dt;
  if(active&&an){
@@ -37,7 +37,7 @@ function sound(dt){
    db[j]=Math.max(-100,peak)+j/(BANDS-1)*9;
    maxDb=Math.max(maxDb,db[j]);
   }
-  if(target>.035)reference=approach(reference,Math.max(-68,maxDb),maxDb>reference?3.2:.55,dt);
+  if(target>.035)reference=approach(reference,Math.max(-68,maxDb),maxDb>reference?1.8:.45,dt);
   let flux=0;
   for(let j=0;j<BANDS;j++){
    const relative=clamp((db[j]-reference+45+8*Math.log10(sens))/45);
@@ -56,16 +56,16 @@ function sound(dt){
    beatAge=0;
   }
  }else{oldBand.fill(0);for(let j=0;j<BANDS;j++)fluxBand[j]*=Math.exp(-dt*5.2)}
- previous=target;level=approach(level,target,target>level?38:2.9,dt);
- hit=Math.max(transient,hit*Math.exp(-dt*3.8));
- heat=approach(heat,clamp(level*.64+hit*.55),level>heat?18:2.1,dt);
+ previous=target;level=approach(level,target,target>level?16:2.6,dt);
+ hit=approach(hit,transient,transient>hit?12:3.2,dt);
+ heat=approach(heat,clamp(level*.64+hit*.55),level>heat?9:1.8,dt);
  for(let j=0;j<BANDS;j++){
   const release=j<18?2.0:j<44?2.7:4.1;
-  band[j]=approach(band[j],rawBand[j],rawBand[j]>band[j]?45:release,dt);
+  band[j]=approach(band[j],rawBand[j],rawBand[j]>band[j]?15:release,dt);
  }
  m.style.width=(level*100).toFixed(1)+'%';
 }
-function draw(ms){requestAnimationFrame(draw);const t=ms/1000,dt=Math.min(.05,Math.max(.001,(ms-last)/1000||.016));last=ms;sound(dt);rot+=dt*.13;const cs=Math.cos(rot),sn=Math.sin(rot),tilt=.16*Math.sin(t*.23),ct=Math.cos(tilt),st=Math.sin(tilt),cx=W/2,cy=H*.48,r=R*.54*(1+.012*Math.sin(t*1.4)+level*.025);
+function draw(ms){requestAnimationFrame(draw);const t=ms/1000,dt=Math.min(.05,Math.max(.001,(ms-last)/1000||.016));last=ms;sound(dt);rot+=dt*.075;const cs=Math.cos(rot),sn=Math.sin(rot),tilt=.12*Math.sin(t*.14),ct=Math.cos(tilt),st=Math.sin(tilt),cx=W/2,cy=H*.48,r=R*.54;
 g.globalCompositeOperation='source-over';g.fillStyle='#050308';g.fillRect(0,0,W,H);const rgb=color(.10+heat*.75);const halo=g.createRadialGradient(cx,cy,r*.1,cx,cy,r*2.4);halo.addColorStop(0,'rgba('+rgb.join(',')+','+(.022+level*.025)+')');halo.addColorStop(.5,'rgba('+rgb.join(',')+',.012)');halo.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=halo;g.fillRect(0,0,W,H);
 // True 3D coordinates with separate perspective projections of roots and tips.
 const projected=[];
@@ -74,15 +74,16 @@ for(let i=0;i<N;i++){
  const p=points[i],x=cs*p.x-sn*p.z,v=sn*p.x+cs*p.z,y=ct*p.y-st*v,z=st*p.y+ct*v,depth=(z+1)/2;
  const a=band[p.k],f=fluxBand[p.k],fine=band[(p.k+17)%BANDS];
  // Keep the core compact; independent spectral bristles can extend beyond its radius.
- const wish=clamp(Math.pow(a,1.15)*(.55+.72*p.h)+f*.7+hit*(.045+.26*p.h));
+ const wish=clamp(Math.pow(a,1.15)*(.55+.72*p.h)+f*.38+hit*(.035+.20*p.h));
  const decay=(p.k<18?1.75:p.k<44?2.45:3.5)*(.5/Math.max(.32,Math.min(.85,beatPeriod)));
- p.stretch=approach(p.stretch,wish,wish>p.stretch?48:decay,dt);
- const thermal=clamp(Math.pow(p.stretch,1.55)*.94+f*.45+hit*.12);
- p.temperature=approach(p.temperature,thermal,thermal>p.temperature?25:1.8,dt);
- const root=r*(.99+.018*Math.sin(t*1.2+p.phase));
+ p.target=approach(p.target,wish,wish>p.target?14:decay,dt);
+ p.stretch=approach(p.stretch,p.target,p.target>p.stretch?11:decay,dt);
+ const thermal=clamp(Math.pow(p.stretch,1.40)*1.12+f*.13+hit*.06);
+ p.temperature=approach(p.temperature,thermal,thermal>p.temperature?9:1.6,dt);
+ const root=r;
  const ext=R*1.28*p.stretch;
  const length=root+ext;
- const bend=ext*.045*Math.sin(t*(2+fine*12)+p.phase);
+ const bend=0;
  const rootScale=camera/(camera-z*root),tipScale=camera/(camera-z*length);
  const xx=cx+x*root*rootScale,yy=cy+y*root*rootScale;
  const tx=cx+(x*length-y*bend)*tipScale,ty=cy+(y*length+x*bend)*tipScale;
@@ -90,7 +91,7 @@ for(let i=0;i<N;i++){
  const tone=clamp(p.temperature+.045*p.h);
  const idx=group*32+Math.round(tone*31);
  const alpha=(.16+.79*Math.pow(depth,1.45))*(.92+.08*level);
- const size=Math.max(8,Math.min(18,R*.13))*(.65+.52*depth+.12*p.h)*tipScale*(1+p.temperature*1.6);
+ const size=Math.max(8,Math.min(13,R*.105))*(.72+.43*depth+.08*p.h)*tipScale*(1+p.temperature*.18);
  projected.push({xx,yy,tx,ty,alpha,size,idx,z:z*length,depth,ext,temperature:p.temperature});
 }
 // Back hemisphere is visible through the open structure; near beads are larger and brighter.
@@ -99,10 +100,10 @@ g.globalCompositeOperation='source-over';
 for(const p of projected){
  if(p.ext>1.2){
   const rgb=palette[p.idx].join(',');
-  g.globalAlpha=p.alpha*(.68+.25*level);
+  g.globalAlpha=p.alpha*(.58+.25*level);
   const line=g.createLinearGradient(p.xx,p.yy,p.tx,p.ty);
   line.addColorStop(0,'rgba('+rgb+',.12)');line.addColorStop(.75,'rgba('+rgb+','+(.42+p.temperature*.33)+')');line.addColorStop(1,'rgba('+rgb+',.95)');
-  g.strokeStyle=line;g.lineWidth=.5+.65*p.depth+p.temperature*.6;g.beginPath();g.moveTo(p.xx,p.yy);g.lineTo(p.tx,p.ty);g.stroke();
+  g.strokeStyle=line;g.lineWidth=.42+.48*p.depth+p.temperature*.22;g.beginPath();g.moveTo(p.xx,p.yy);g.lineTo(p.tx,p.ty);g.stroke();
  }
  g.globalAlpha=p.alpha;g.drawImage(sprites[p.idx],p.tx-p.size/2,p.ty-p.size/2,p.size,p.size);
 }
