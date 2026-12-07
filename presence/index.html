@@ -1,6 +1,6 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Presence 001.8 — Music</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Presence 001.9 — Music</title><style>
 *{box-sizing:border-box}body{margin:0;background:#050308;color:#d9d1e9;font:12px system-ui,sans-serif;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%;display:block}header,footer{position:fixed;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:24px;gap:12px}header{top:0;letter-spacing:.22em}footer{bottom:0;flex-wrap:wrap}a{color:#9c8dab;text-decoration:none}button{background:#160e20;color:#eee4ff;border:1px solid #49345f;border-radius:30px;padding:13px 20px;cursor:pointer;font:inherit;letter-spacing:.1em}button:disabled{opacity:.5}#status{color:#a294b6;line-height:1.5}#meter{height:2px;background:linear-gradient(90deg,#5420a5,#af45ff,#ff4e9b,#ff922e);width:0%;position:fixed;bottom:0;left:0}.sense{display:flex;align-items:center;gap:8px;color:#a294b6;font-size:10px;letter-spacing:.1em}input{width:95px;accent-color:#a575ee}#controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap}@media(max-width:550px){header,footer{padding:16px}#controls{width:100%;justify-content:space-between}header{font-size:10px}}
-</style></head><body><canvas id="c"></canvas><header><a href="../">← LAB</a><span>P R E S E N C E / 001.8</span></header><footer><span id="status" role="status">256 particles · resting</span><div id="controls"><label class="sense">SENSITIVITY <input id="gain" aria-label="Microphone sensitivity" type="range" min="0.5" max="3" step=".05" value="1.65"></label><button id="mic">ACTIVATE MICROPHONE</button></div></footer><div id="meter"></div><script>
+</style></head><body><canvas id="c"></canvas><header><a href="../">← LAB</a><span>P R E S E N C E / 001.9</span></header><footer><span id="status" role="status">256 particles · resting</span><div id="controls"><label class="sense">SENSITIVITY <input id="gain" aria-label="Microphone sensitivity" type="range" min="0.5" max="3" step=".05" value="1.65"></label><button id="mic">ACTIVATE MICROPHONE</button></div></footer><div id="meter"></div><script>
 'use strict';
 const N=256,c=document.querySelector('#c'),g=c.getContext('2d'),b=document.querySelector('#mic'),s=document.querySelector('#status'),m=document.querySelector('#meter'),gain=document.querySelector('#gain');
 const clamp=x=>Math.max(0,Math.min(1,x)),mix=(a,b,t)=>a+(b-a)*t,approach=(a,b,k,dt)=>mix(a,b,1-Math.exp(-k*dt));
@@ -60,22 +60,16 @@ function sound(dt){
  m.style.width=(level*100).toFixed(1)+'%';
 }
 function draw(ms){requestAnimationFrame(draw);const t=ms/1000,dt=Math.min(.05,Math.max(.001,(ms-last)/1000||.016));last=ms;sound(dt);rot+=dt*.075;const cs=Math.cos(rot),sn=Math.sin(rot),tilt=.12*Math.sin(t*.14),ct=Math.cos(tilt),st=Math.sin(tilt),cx=W/2,cy=H*.48,r=R*.40;
-g.globalCompositeOperation='source-over';g.fillStyle='#050308';g.fillRect(0,0,W,H);// Large atmospheric light fields follow the actual energy in each spectral region.
-g.globalCompositeOperation='lighter';
-for(let k=0;k<4;k++){
- let sum=0,peak=0;for(let j=k*16;j<(k+1)*16;j++){sum+=band[j]*band[j];peak=Math.max(peak,band[j]);}
- const e=Math.sqrt(sum/16)*.7+peak*.3;
- if(e<.008)continue;
- const angle=rot+k*Math.PI/2;
- const hx=cx+Math.cos(angle)*R*.44,hy=cy+Math.sin(angle)*R*.44;
- const rgb=bases[k].join(',');
- const halo=g.createRadialGradient(hx,hy,0,hx,hy,R*(1.7+e*1.6));
- halo.addColorStop(0,'rgba('+rgb+','+(.15*e)+')');
- halo.addColorStop(.38,'rgba('+rgb+','+(.065*e)+')');
- halo.addColorStop(1,'rgba('+rgb+',0)');
- g.fillStyle=halo;g.fillRect(0,0,W,H);
-}
-g.globalCompositeOperation='source-over';
+g.globalCompositeOperation='source-over';g.fillStyle='#050308';g.fillRect(0,0,W,H);// Near-black space: the light originates at a single compact nucleus.
+const energy=band.reduce((sum,v)=>sum+v*v,0)/BANDS;
+const ignition=clamp(Math.sqrt(energy)*.7+heat*.3);
+const nucleus=Math.max(2,r*(.045+.12*ignition));
+const bloom=g.createRadialGradient(cx,cy,0,cx,cy,nucleus*5);
+bloom.addColorStop(0,'rgba(255,248,235,'+(.12+.88*ignition)+')');
+bloom.addColorStop(.12,'rgba(220,175,255,'+(.08+.65*ignition)+')');
+bloom.addColorStop(.35,'rgba(123,63,255,'+(.025+.16*ignition)+')');
+bloom.addColorStop(1,'rgba(60,20,100,0)');
+g.fillStyle=bloom;g.fillRect(cx-nucleus*5,cy-nucleus*5,nucleus*10,nucleus*10);
 // True 3D coordinates with separate perspective projections of roots and tips.
 const projected=[];
 const camera=R*7;
@@ -106,13 +100,16 @@ for(const p of projected){
  if(p.ext>1.2){
   const rgb=palette[p.idx].join(',');
   g.globalAlpha=p.alpha*(.80+.20*level);
-  const line=g.createLinearGradient(p.xx,p.yy,p.tx,p.ty);
-  line.addColorStop(0,'rgba('+rgb+',.09)');line.addColorStop(.38,'rgba('+rgb+',.48)');line.addColorStop(.8,'rgba('+rgb+',.85)');line.addColorStop(1,'rgba('+rgb+',1)');
-  g.strokeStyle=line;g.beginPath();g.moveTo(p.xx,p.yy);g.lineTo(p.tx,p.ty);g.globalCompositeOperation='lighter';g.lineWidth=3.2+p.temperature*2;g.globalAlpha=p.alpha*.095;g.stroke();g.lineWidth=.55+.55*p.depth+p.temperature*.25;g.globalAlpha=p.alpha*.92;g.stroke();g.globalCompositeOperation='source-over';
+  const ox=mix(p.xx,cx,clamp(p.ext/(r*.75))),oy=mix(p.yy,cy,clamp(p.ext/(r*.75)));
+  const line=g.createLinearGradient(ox,oy,p.tx,p.ty);
+  line.addColorStop(0,'rgba(255,243,255,.88)');line.addColorStop(.10,'rgba('+rgb+',.98)');line.addColorStop(.68,'rgba('+rgb+',.94)');line.addColorStop(1,'rgba('+rgb+',1)');
+  g.strokeStyle=line;g.beginPath();g.moveTo(ox,oy);g.lineTo(p.tx,p.ty);g.globalCompositeOperation='lighter';g.lineWidth=2.8+p.temperature*2;g.globalAlpha=p.alpha*.12;g.stroke();g.lineWidth=.65+.65*p.depth+p.temperature*.35;g.globalAlpha=p.alpha;g.stroke();g.globalCompositeOperation='source-over';
  }
  g.globalAlpha=p.alpha;g.drawImage(sprites[p.idx],p.tx-p.size/2,p.ty-p.size/2,p.size,p.size);
 }
-g.globalAlpha=1;g.globalCompositeOperation='source-over'}
+g.globalAlpha=1;g.globalCompositeOperation='source-over';
+// Small crisp shared point of origin, layered above the converging rays.
+g.fillStyle='rgba(255,246,255,'+(.12+.88*ignition)+')';g.beginPath();g.arc(cx,cy,Math.max(.8,nucleus*.24),0,Math.PI*2);g.fill();}
 
 requestAnimationFrame(draw);addEventListener('pagehide',()=>{stream?.getTracks().forEach(t=>t.stop());ctx?.close().catch(()=>{})});
 </script></body></html>
