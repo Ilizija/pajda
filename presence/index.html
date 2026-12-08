@@ -247,7 +247,7 @@ function musicalColor(dt){
  // coral, crimson and violet. Timbre sets the destination; energy sets light.
  const targetHue=live>.02?260+(d.centroid-.38)*430+rhythm.club*120-warmth*105-rhythm.charm*65+d.tension*75:270;
  d.hue=approach(d.hue,targetHue,1.7,dt);
- d.sat=approach(d.sat,.74+.24*live*clamp(spread*3+rhythm.club*.6),2,dt);
+ d.sat=approach(d.sat,.94+.06*live*clamp(spread*3+rhythm.club*.6),2,dt);
  d.brightness=approach(d.brightness,.38+.15*live+.11*d.tension+.13*d.peak,1.8,dt);
  d.rgb=hsl(d.hue,d.sat,Math.min(.72,d.brightness+.08));
  d.age+=dt;
@@ -257,13 +257,13 @@ function musicalColor(dt){
  if(key===d.lastKey)return;d.lastKey=key;
  let entry=d.cache.get(key);
  if(!entry){
-  const offsets=[-45,-12,27,67];
+  const offsets=[0,92,184,272];
   const p=Array.from({length:128},(_,i)=>{
    const group=Math.floor(i/32),t=(i%32)/31;
-   const base=hsl(hue+offsets[group],sat,Math.min(.72,lum+.07*t));
+   const base=hsl(hue+offsets[group],Math.max(.96,sat),.40+.10*t);
    // High energy makes each frequency luminous without forcing every ray orange.
-   const hot=hsl(hue+offsets[group]*.65+24*t,Math.max(.48,sat-.17*t),Math.min(.94,lum+.30+.12*t));
-   const f=Math.pow(t,1.35)*.78;
+   const hot=hsl(hue+offsets[group]+18*t,1,.49+.06*t);
+   const f=Math.pow(t,1.35)*.55;
    return base.map((v,j)=>Math.round(mix(v,hot[j],f)));
   });
   entry={palette:p,sprites:makeSprites(p)};d.cache.set(key,entry);
@@ -385,12 +385,12 @@ projected.sort((a,b)=>a.z-b.z);
 g.globalCompositeOperation='source-over';
 for(const p of projected){
  if(p.ext>1.2){
-  const rgb=palette[p.idx].map(v=>Math.round(mix(v,255,.28*climax))).join(',');
+  const rgb=palette[p.idx].join(',');
   g.globalAlpha=p.alpha*(.80+.20*level);
   const ox=mix(p.xx,cx,clamp(p.ext/(r*.75))*cfg.origin),oy=mix(p.yy,cy,clamp(p.ext/(r*.75))*cfg.origin);
   const line=g.createLinearGradient(ox,oy,p.tx,p.ty);
-  line.addColorStop(0,'rgba(255,243,255,'+(.08+.80*vocal)+')');line.addColorStop(.10,'rgba('+rgb+',.98)');line.addColorStop(.68,'rgba('+rgb+',.94)');line.addColorStop(1,'rgba('+rgb+',1)');
-  g.strokeStyle=line;g.beginPath();g.moveTo(ox,oy);g.lineTo(p.tx,p.ty);g.globalCompositeOperation='lighter';g.lineWidth=2.8+p.temperature*2;g.globalAlpha=clamp(p.alpha*(.12+.20*climax)*cfg.bloom*(.25+.75*vocal+.35*climax));g.stroke();g.lineWidth=.65+.65*p.depth+p.temperature*.35+.65*climax;g.globalAlpha=clamp(p.alpha*cfg.light*(1+.45*climax));g.stroke();g.globalCompositeOperation='source-over';
+  line.addColorStop(0,'rgba(255,243,255,'+(.04+.50*vocal)+')');line.addColorStop(.035,'rgba('+rgb+',.98)');line.addColorStop(.68,'rgba('+rgb+',1)');line.addColorStop(1,'rgba('+rgb+',1)');
+  g.strokeStyle=line;g.beginPath();g.moveTo(ox,oy);g.lineTo(p.tx,p.ty);g.globalCompositeOperation='lighter';g.lineWidth=2.8+p.temperature*2;g.globalAlpha=clamp(p.alpha*(.07+.08*climax)*cfg.bloom*(.25+.75*vocal+.25*climax));g.stroke();g.globalCompositeOperation='source-over';g.lineWidth=.85+.80*p.depth+p.temperature*.45+.50*climax;g.globalAlpha=clamp((.35+.65*p.alpha)*cfg.light*(1+.35*climax));g.stroke();
  }
  g.globalAlpha=p.alpha;g.drawImage(sprites[p.idx],p.tx-p.size/2,p.ty-p.size/2,p.size,p.size);
 }
