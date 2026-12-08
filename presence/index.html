@@ -340,8 +340,6 @@ function sound(dt){
  vocal=approach(vocal,voiceTarget,voiceTarget>vocal?32:26,dt);
  m.style.height=(Math.pow(clamp(level),.65)*100).toFixed(1)+'%';
 }
-const rayMask=document.createElement('canvas'),centerLight=document.createElement('canvas');
-const maskCtx=rayMask.getContext('2d'),lightCtx=centerLight.getContext('2d');
 function draw(ms){requestAnimationFrame(draw);const t=ms/1000,dt=Math.min(.05,Math.max(.001,(ms-last)/1000||.016));last=ms;sound(dt);rhythmicMotion(dt);musicalColor(dt);const mat=orientation(),zoom=rhythm.zoom,cx=W/2+Math.min(W,H)*rhythm.swayX,cy=H*.48+Math.min(W,H)*rhythm.swayY,r=R*.40*cfg.scale*cfg.core*zoom;
 g.globalCompositeOperation='source-over';g.fillStyle='#050308';g.fillRect(0,0,W,H);// Near-black space: the light originates at a single compact nucleus.
 const energy=band.reduce((sum,v)=>sum+v*v,0)/BANDS;
@@ -351,9 +349,12 @@ const illumination=clamp(.08*chroma.tension+.30*climax);
 // Keep the original vocal nucleus. Add separate musical illumination only at builds and peaks.
 if(illumination>.008){const radius=R*(.7+1.45*illumination),halo=g.createRadialGradient(cx,cy,0,cx,cy,radius);halo.addColorStop(0,'rgba('+chroma.rgb.join(',')+','+(.05*illumination)+')');halo.addColorStop(.28,'rgba('+chroma.rgb.join(',')+','+(.022*illumination)+')');halo.addColorStop(1,'rgba('+chroma.rgb.join(',')+',0)');g.fillStyle=halo;g.fillRect(cx-radius,cy-radius,2*radius,2*radius)}
 const nucleus=Math.max(1,r*(.012+.48*ignition));
-// Prepare transparent buffers at the display resolution. No background in the mask.
-if(rayMask.width!==c.width||rayMask.height!==c.height){rayMask.width=centerLight.width=c.width;rayMask.height=centerLight.height=c.height}
-for(const layer of [maskCtx,lightCtx]){layer.setTransform(dpr,0,0,dpr,0,0);layer.globalCompositeOperation='source-over';layer.globalAlpha=1;layer.clearRect(0,0,W,H)}
+const bloom=g.createRadialGradient(cx,cy,0,cx,cy,nucleus*5);
+bloom.addColorStop(0,'rgba(255,248,235,'+(.025+.975*ignition)+')');
+bloom.addColorStop(.12,'rgba(220,175,255,'+(.015+.65*ignition)+')');
+bloom.addColorStop(.35,'rgba(123,63,255,'+(.004+.16*ignition)+')');
+bloom.addColorStop(1,'rgba(60,20,100,0)');
+g.fillStyle=bloom;g.fillRect(cx-nucleus*5,cy-nucleus*5,nucleus*10,nucleus*10);
 // True 3D coordinates with separate perspective projections of roots and tips.
 const projected=[];
 const camera=R*7*cfg.scale*zoom;
@@ -389,23 +390,11 @@ for(const p of projected){
   const line=g.createLinearGradient(ox,oy,p.tx,p.ty);
   const compact=W<600;line.addColorStop(0,'rgba('+rgb+',.04)');line.addColorStop(.10,'rgba('+rgb+',.22)');line.addColorStop(compact?.34:.26,'rgba('+rgb+',.82)');line.addColorStop(.62,'rgba('+rgb+',1)');line.addColorStop(1,'rgba('+rgb+',1)');
   g.strokeStyle=line;g.beginPath();g.moveTo(ox,oy);g.lineTo(p.tx,p.ty);g.globalCompositeOperation='lighter';g.lineWidth=2.8+p.temperature*2;g.globalAlpha=clamp(p.alpha*(.018+.025*climax)*cfg.bloom*(.25+.75*vocal+.25*climax));g.stroke();g.globalCompositeOperation='source-over';g.lineCap='round';g.lineWidth=(.85+.80*p.depth+p.temperature*.45+.50*climax)*(compact?.83:1);g.globalAlpha=clamp((.35+.65*p.alpha)*cfg.light*(1+.35*climax));g.stroke();
-  // Mirror the visible ray's width and alpha falloff in the illumination mask.
-  const mask=maskCtx.createLinearGradient(ox,oy,p.tx,p.ty);mask.addColorStop(0,'rgba(255,255,255,.04)');mask.addColorStop(.10,'rgba(255,255,255,.22)');mask.addColorStop(compact?.34:.26,'rgba(255,255,255,.82)');mask.addColorStop(.62,'white');mask.addColorStop(1,'white');maskCtx.strokeStyle=mask;maskCtx.lineCap='round';maskCtx.lineWidth=g.lineWidth;maskCtx.globalAlpha=g.globalAlpha;maskCtx.beginPath();maskCtx.moveTo(ox,oy);maskCtx.lineTo(p.tx,p.ty);maskCtx.stroke();
+
  }
  g.globalAlpha=p.alpha;g.drawImage(sprites[p.idx],p.tx-p.size/2,p.ty-p.size/2,p.size,p.size);
 }
 g.globalAlpha=1;g.globalCompositeOperation='source-over';
-const bloom=lightCtx.createRadialGradient(cx,cy,0,cx,cy,nucleus*5);
-bloom.addColorStop(0,'rgba(255,248,235,'+(.025+.975*ignition)+')');
-const aura=palette[20].map(v=>Math.round(mix(v,255,.45))).join(',');
-bloom.addColorStop(.12,'rgba('+aura+','+(.015+.65*ignition)+')');
-bloom.addColorStop(.35,'rgba('+palette[10].join(',')+','+(.004+.16*ignition)+')');
-bloom.addColorStop(1,'rgba(60,20,100,0)');
-lightCtx.fillStyle=bloom;lightCtx.fillRect(cx-nucleus*5,cy-nucleus*5,nucleus*10,nucleus*10);
-// The central glow lightens only ray pixels. Dark gaps remain dark.
-lightCtx.globalCompositeOperation='destination-in';lightCtx.drawImage(rayMask,0,0,W,H);
-g.globalCompositeOperation='lighten';g.drawImage(centerLight,0,0,W,H);
-g.globalCompositeOperation='source-over';
 // Small crisp shared point of origin, layered above the converging rays.
 g.fillStyle='rgba(255,246,255,'+(.025+.975*ignition)+')';g.beginPath();g.arc(cx,cy,Math.max(.8,nucleus*.24),0,Math.PI*2);g.fill();}
 
