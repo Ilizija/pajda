@@ -34,253 +34,73 @@ const clamp=x=>Math.max(0,Math.min(1,x)),mix=(a,b,t)=>a+(b-a)*t,approach=(a,b,k,
 let W,H,R,dpr,ctx,an,stream,src,wave,freq,active=false,level=0,floor=.0015,last=0,rot=0,heat=0,vocal=0;
 const BANDS=64,band=new Float32Array(BANDS),ranges=[];
 // Independent rhythm layer: never alters the existing measured particle response.
-const rhythm={clock:0,prev:0,fast:0,slow:0,fluxAvg:0,lastBeat:-10,intervals:[],period:.5,confidence:0,engage:0,phase:0,accent:0,zoom:1,swayX:0,swayY:0,q:[1,0,0,0],velocity:[0,.075,0],axis:[.35,.88,.22],count:0,mean:0,accentMean:0,gesture:0,lastTurn:-20,turnProgress:0,turnDuration:0,turnAxis:[0,0,1],phraseHeading:0,lastGesture:-10,gestureBeats:4,gestureStart:0,axisBlend:[0,0,0],texture:0,texturePrev:0,bodyPhase:0,bodyRate:0,bodyEnergy:0,bodyAccent:0,bodyMood:0,comfort:0,phraseEnergy:0,energyBaseline:0,lastRelease:-30,releaseAge:0,releaseDuration:0,releaseStrength:0,releaseDirection:1,stepAge:10,stepDuration:.5,stepPower:0,stepSide:1,stepOffset:0,jumpAge:10,jumpDuration:1,jumpPower:0,move:'sway',moveAge:0,lastChoice:-10,drive:0,articulation:0,style:[1,1,1,1,1],word:'float',wordBeats:4};
-const rhythmPrev=new Float32Array(BANDS);
-// Human dance movement qualities: time, weight, space and flow.
-// [sway, lift, rotation, expansion, pace]. These are blended, not fixed choreography.
-const danceWords={
- float:{family:'sway',v:[.80,.35,.38,.65,.65],beats:8},
- glide:{family:'sway',v:[1.12,.30,.52,.80,.78],beats:8},
- breathe:{family:'sway',v:[.48,.22,.30,1.20,.58],beats:8},
- reach:{family:'sway',v:[1.24,.72,.65,1.18,.85],beats:6},
- rock:{family:'step',v:[1.05,.72,.68,.82,.95],beats:4},
- walk:{family:'step',v:[.72,.82,.55,.72,1.00],beats:4},
- bounce:{family:'step',v:[.65,1.35,.78,.95,1.18],beats:4},
- groove:{family:'step',v:[1.20,1.12,.95,1.03,1.12],beats:6},
- pivot:{family:'spin',v:[.55,.42,1.15,.80,.90],beats:6},
- spiral:{family:'spin',v:[.82,.60,1.30,1.16,.88],beats:8},
- whirl:{family:'spin',v:[.75,.85,1.60,1.25,1.25],beats:6},
- spring:{family:'jump',v:[.55,1.35,.80,1.08,1.12],beats:4},
- leap:{family:'jump',v:[1.10,1.65,.92,1.35,1.18],beats:6},
- suspend:{family:'sway',v:[.30,.28,.22,1.10,.50],beats:6}
-};
-function chooseDanceWord(d,strength,change,familiar){
- const drive=d.drive,soft=1-drive,accent=clamp(strength*.55+change*.45);
- const allowed={sway:cfg.danceSway,step:cfg.danceSteps,jump:cfg.danceJump,spin:cfg.danceSpin};
- const weights={float:soft*1.6,glide:soft*1.3,breathe:soft*1.2,reach:soft*.55+accent*.5,
- rock:.3+drive*.5,walk:.2+drive*.6,bounce:drive*drive*1.3,groove:drive*1.8,
- pivot:.28+drive*.4,spiral:soft*.4+familiar*.6,whirl:drive*drive*accent*1.5,
- spring:drive*drive*accent*1.1,leap:drive*drive*accent*d.comfort*1.5,suspend:soft*.8};
- const choices=Object.keys(danceWords).map(name=>[name,weights[name]*allowed[danceWords[name].family]*(name===d.word?.18:1)]);
- const remembered=refrain.word;
- if(familiar>.65&&remembered&&danceWords[remembered]){
-  const row=choices.find(v=>v[0]===remembered);
-  if(row)row[1]*=1+familiar*2;
- }
- const total=choices.reduce((sum,v)=>sum+v[1],0);
- let draw=Math.random()*total;
- return total>0?(choices.find(v=>(draw-=v[1])<=0)||choices[0])[0]:'float';
+// Causal dance: measured sound only. No projected beat clock, random choreography,
+// scheduled turns, or continuation of an anticipated refrain.
+const rhythm={zoom:1,swayX:0,swayY:0,q:[1,0,0,0],velocity:[0,.075,0],previous:new Float32Array(BANDS),bass:0,mid:0,treble:0,kick:0,texture:0,pulse:0,activity:0,accent:0,flow:0,club:0,step:0,side:1,heading:0,axis:[0,1,0],lastHit:-10,clock:0,intervals:[],regularity:0,turn:0,turnAxis:[0,1,0],onsetPrev:0,phrase:0,baseline:0};
+function resetRhythm(){
+ const d=rhythm;d.previous.fill(0);d.bass=d.mid=d.treble=d.kick=d.texture=d.pulse=d.activity=d.accent=d.flow=d.club=d.step=d.regularity=d.turn=d.onsetPrev=d.phrase=d.baseline=0;
+ d.clock=0;d.lastHit=-10;d.intervals.length=0;d.side=1;d.heading=0;
 }
-// Local musical phrase memory. Match evolving spectral patterns, not merely loudness.
-const refrain={time:0,frames:[],match:0,repeat:0,lastMatch:-100,axis:null};
-function resetRefrain(){refrain.time=0;refrain.frames.length=0;refrain.match=0;refrain.repeat=0;refrain.lastMatch=-100;refrain.axis=null;refrain.word=null}
-function rememberPhrase(dt){
- const r=refrain,d=rhythm;
- r.repeat=approach(r.repeat,active?r.match:0,1.5,dt);
- if(!active||level<.025){r.match=0;return}
- r.time+=dt;if(r.time<.25)return;r.time-=.25;
- const f=[];
- for(let g=0;g<8;g++){let sum=0;for(let j=g*8;j<g*8+8;j++)sum+=band[j]*band[j];f.push(Math.sqrt(sum/8))}
- const norm=Math.hypot(...f)||1;const signature=f.map(v=>v/norm);
- r.frames.push({f:signature,energy:level,axis:d.axis.slice(),word:d.word,t:d.clock});
- if(r.frames.length>1440)r.frames.shift();
- const n=r.frames.length,L=24;
- if(n<L+48||n%4!==0)return;
- const start=n-L,now=r.frames[start].t;
- let best=Infinity,hit=-1,variation=0;
- for(let k=1;k<L;k++)for(let j=0;j<8;j++)variation+=Math.abs(r.frames[start+k].f[j]-r.frames[start+k-1].f[j]);
- // Ignore nearly stationary textures; compare six seconds against earlier, nonoverlapping phrases.
- if(variation/L<.09){r.match*=.75;return}
- for(let i=0;i<=start-L-24;i+=2){
-  if(now-r.frames[i+L-1].t<6)continue;
-  let error=0,weight=0;
-  for(let k=0;k<L;k++){
-   const a=r.frames[start+k],b=r.frames[i+k];
-   if(k&& (a.t-r.frames[start+k-1].t>.6||b.t-r.frames[i+k-1].t>.6)){error+=3;continue}
-   for(let j=0;j<8;j++){const delta=a.f[j]-b.f[j];error+=delta*delta;weight++}
-   error+=.25*Math.pow(a.energy-b.energy,2);
-  }
-  const score=error/Math.max(1,weight);
-  if(score<best){best=score;hit=i}
- }
- const confidence=hit>=0?clamp((.018-best)/.012):0;
- r.match=confidence>.35&&d.confidence>.4?confidence:0;
- if(r.match>.6&&d.clock-r.lastMatch>Math.max(4,d.period*8)){
-  r.lastMatch=d.clock;r.axis=r.frames[hit].axis.slice();r.word=r.frames[hit].word;
- }
-}
-
-function resetRhythm(){resetRefrain();rhythm.prev=0;rhythm.fast=0;rhythm.slow=0;rhythm.fluxAvg=0;rhythm.lastBeat=-10;rhythm.intervals.length=0;rhythm.confidence=0;rhythm.engage=0;rhythm.accent=0;rhythm.phase=0;rhythm.zoom=1;rhythm.count=0;rhythm.clock=0;rhythm.mean=0;rhythm.accentMean=0;rhythm.gesture=0;rhythm.lastTurn=-20;rhythm.turnProgress=0;rhythm.turnDuration=0;rhythm.lastGesture=-10;rhythm.gestureBeats=4;rhythm.gestureStart=0;rhythm.texture=0;rhythm.texturePrev=0;rhythm.bodyPhase=0;rhythm.bodyRate=0;rhythm.bodyEnergy=0;rhythm.bodyAccent=0;rhythm.bodyMood=0;rhythm.comfort=0;rhythm.phraseEnergy=0;rhythm.energyBaseline=0;rhythm.lastRelease=-30;rhythm.releaseAge=0;rhythm.releaseDuration=0;rhythm.releaseStrength=0;rhythm.stepAge=10;rhythm.stepPower=0;rhythm.stepOffset=0;rhythm.jumpAge=10;rhythm.jumpPower=0;rhythm.move='sway';rhythm.moveAge=0;rhythm.lastChoice=-10;rhythm.drive=0;rhythm.articulation=0;rhythm.style=[1,1,1,1,1];rhythm.word='float';rhythm.wordBeats=4;rhythmPrev.fill(0)}
 function rhythmicMotion(dt){
  const d=rhythm;d.clock+=dt;
- let low=0,flux=0;
+ let bass=0,mid=0,treble=0,lowFlux=0,highFlux=0;
  for(let j=0;j<BANDS;j++){
-  const v=band[j];if(j<19)low+=v*v;
-  flux+=Math.max(0,v-rhythmPrev[j])*(j<19?1.6:.65);rhythmPrev[j]=v;
+  const v=band[j],delta=Math.max(0,v-d.previous[j]);d.previous[j]=v;
+  if(j<17){bass+=v*v;lowFlux+=delta/17}
+  else if(j<43){mid+=v*v;highFlux+=delta/47}
+  else{treble+=v*v;highFlux+=delta/47}
  }
- low=Math.sqrt(low/19);flux/=BANDS;
- d.fast=approach(d.fast,low,24,dt);d.slow=approach(d.slow,low,3,dt);
- const onset=Math.max(0,d.fast-d.slow)+flux*1.8;
- d.fluxAvg=approach(d.fluxAvg,onset,2.5,dt);
- const elapsed=d.clock-d.lastBeat;
- // Tempo, musical density and dynamics are independent cues; loud alone is not fast.
- const tempoEnergy=clamp((60/Math.max(.30,d.period)-72)/95);
- d.articulation=approach(d.articulation,clamp(onset*4+flux*8),1.7,dt);
- const musicalDrive=clamp(.55*tempoEnergy+.25*d.articulation+.20*clamp(d.phraseEnergy*2.5));
- d.drive=approach(d.drive,active?musicalDrive:0,1.0,dt);
- // Require repeating intervals before joining; a single syllable does not establish a beat.
- if(active&&level>Math.max(.012,.025/Math.sqrt(cfg.danceRhythm))&&onset>Math.max(.018,.035/cfg.danceRhythm,d.fluxAvg*(1+.65/Math.sqrt(cfg.danceRhythm)))&&onset>d.prev&&elapsed>.28){
-  if(elapsed<1.25){
-   let interval=elapsed;
-   if(d.intervals.length>=3){while(interval>d.period*1.65)interval/=2;while(interval<d.period*.65)interval*=2}
-   d.intervals.push(interval);if(d.intervals.length>7)d.intervals.shift();
-   const sorted=[...d.intervals].sort((a,b)=>a-b),median=sorted[Math.floor(sorted.length/2)];
-   const agreement=sorted.filter(v=>Math.abs(v-median)<median*.18).length/sorted.length;
-   d.period=mix(d.period,Math.max(.3,Math.min(1.15,median)),.35);
-   d.confidence=sorted.length>=3?clamp((agreement-.55)/.45)*clamp(sorted.length/4):0;
-  }else{d.intervals.length=0;d.confidence=0}
-  d.lastBeat=d.clock;d.count++;
-  // Pick the next gesture on measured musical changes, not on a fixed animation timer.
-  const strength=clamp(onset/Math.max(.025,d.accentMean||d.fluxAvg)*.45);
-  const familiar=refrain.repeat;
-  const choiceAge=(d.clock-d.lastChoice)/d.period;
-  if(d.confidence>.32&&choiceAge>Math.max(2,d.wordBeats/Math.sqrt(cfg.danceRhythm))){
-   const change=clamp(Math.abs(d.fast-d.slow)*4);
-   d.word=chooseDanceWord(d,strength,change,familiar);
-   const word=danceWords[d.word];d.move=word.family;d.wordBeats=word.beats;
-   d.lastChoice=d.clock;d.moveAge=0;
-   if(d.move==='jump'){d.jumpAge=0;d.jumpDuration=Math.max(.65,d.period*(d.word==='leap'?3:2));d.jumpPower=(.35+.65*strength)*(.45+.55*d.drive)}
-   if(d.move==='spin'&&d.turnDuration===0&&d.clock-d.lastTurn>Math.max(4,d.period*8)){
-    d.lastTurn=d.clock;d.turnProgress=0;d.turnDuration=Math.max(2.8,d.period*6);
-    const a=Math.random()*2*Math.PI,z=Math.random()*2-1,r=Math.sqrt(1-z*z);d.turnAxis=[r*Math.cos(a),z,r*Math.sin(a)];
-   }
+ bass=Math.sqrt(bass/17);mid=Math.sqrt(mid/26);treble=Math.sqrt(treble/21);
+ const audible=active?clamp(level*10):0;
+ d.bass=approach(d.bass,bass,5,dt);d.mid=approach(d.mid,mid,3,dt);d.treble=approach(d.treble,treble,4,dt);
+ const hit=clamp((lowFlux*4+highFlux*1.3)*cfg.danceRhythm);
+ d.baseline=approach(d.baseline,hit,1.2,dt);
+ const onset=hit>Math.max(.025,.10/cfg.danceRhythm,d.baseline*1.5)&&hit>d.onsetPrev&&d.clock-d.lastHit>.22&&audible>.05;
+ if(onset){
+  const interval=d.clock-d.lastHit;
+  if(interval<1.4){d.intervals.push(interval);if(d.intervals.length>8)d.intervals.shift()}
+  else d.intervals.length=0;
+  d.lastHit=d.clock;
+  if(d.intervals.length>=3){
+   const sorted=[...d.intervals].sort((a,b)=>a-b),m=sorted[Math.floor(sorted.length/2)];
+   d.regularity=sorted.filter(x=>Math.abs(x-m)<m*.16).length/sorted.length*clamp(sorted.length/5);
   }
-  if(d.move==='step'&&d.confidence>.3&&d.stepAge>=d.stepDuration){
-   d.stepAge=0;d.stepDuration=Math.max(.45,d.period*(d.word==='bounce'?1:2));d.stepPower=.45+.55*strength;d.stepSide*=-1;
-  }
-  // Phase correction is gradual; no jumps in orientation or scale.
-  const error=Math.atan2(Math.sin(d.phase),Math.cos(d.phase));
-  d.phase-=error*.14;
-  d.accent=Math.max(d.accent,clamp(onset*3));
-  // A slowly evolving axis permits genuine 360-degree rotation, not a single horizontal spin.
-  // Direction responds to the balance of low and upper spectral energy,
-  // rather than switching on a fixed count of beats.
-  let upper=0;for(let j=24;j<BANDS;j++)upper+=band[j]*band[j];
-  upper=Math.sqrt(upper/(BANDS-24));
-  const contrast=(upper-low)/(upper+low+.03);
-  // Signed motion on all three axes. Choose a new phrase direction on
-  // musical changes or after holding a gesture for several beats.
-  d.texture=contrast;
-  const textureChange=contrast-d.texturePrev;
-  const phraseAge=(d.clock-d.lastGesture)/d.period;
-  if(d.confidence>.4&&(phraseAge>d.gestureBeats||(phraseAge>6&&Math.abs(textureChange)>.28&&onset>d.accentMean*1.35))){
-   d.lastGesture=d.clock;d.gestureStart=d.count;
-   // Music determines when and how intensely to move; bounded variation
-   // prevents a repeated mechanical dance sequence.
-   d.gestureBeats=8+Math.floor(Math.random()*9);
-   d.phraseHeading+=(Math.random()<.5?-1:1)*(Math.PI*.65+Math.random()*Math.PI*.75);
-   const elev=(Math.random()*2-1)*1.15;
-   const h=d.phraseHeading;
-   d.axis=[Math.sin(elev),Math.cos(elev)*Math.cos(h),Math.cos(elev)*Math.sin(h)];
-   if(Math.random()<.20)d.axis=[contrast>=0?1:-1,Math.sin(h)*.24,Math.cos(h)*.24];
-  }
-  d.texturePrev=mix(d.texturePrev,contrast,.42);
-  // Occasional flourish: an unusually strong, well-locked accent can initiate
-  // one complete turn, with a smooth speed envelope and musical duration.
-  if(cfg.danceSpin>0&&d.drive>.48&&d.confidence>.72&&d.intervals.length>=5&&d.clock-d.lastTurn>Math.max(8,d.period*14)&&onset>Math.max(.065,d.accentMean*1.85)&&d.turnDuration===0){
-   d.lastTurn=d.clock;d.turnProgress=0;d.turnDuration=Math.max(3.5,d.period*8);
-   const dir=Math.random()<.5?-1:1;
-   const a=d.phraseHeading+Math.PI*.35,el=(Math.random()*2-1)*1.2;
-   const axis=[dir*Math.sin(el),dir*Math.cos(el)*Math.cos(a),dir*Math.cos(el)*Math.sin(a)],n=Math.hypot(...axis);
-   d.turnAxis=axis.map(v=>v/n);
-  }
-  d.accentMean=d.accentMean?mix(d.accentMean,onset,.18):onset;
+  d.side*=-1;
+  d.step=d.side*clamp(hit*2);
+  d.accent=Math.max(d.accent,hit);
+  // A real accent changes direction; a stronger accent supplies more angular impulse.
+  const tilt=clamp((mid+treble)/(bass+mid+treble+.001));
+  d.heading+=d.side*(.5+hit*1.8);
+  d.axis=[Math.sin(d.heading)*tilt,Math.cos(d.heading)*(.4+.6*tilt),d.side*(1-tilt)*.7];
+  if(hit>.35&&d.club>.45){d.turn=Math.min(2.4,d.turn+hit*2.3);d.turnAxis=d.axis.slice()}
  }
- // Familiarity grows through sustained musical engagement, not elapsed time alone.
- d.comfort=approach(d.comfort,active&&d.confidence>.45&&level>.035?1:0,active&&level>.035?.055:.22,dt);
- d.phraseEnergy=approach(d.phraseEnergy,level,.95,dt);
- d.energyBaseline=approach(d.energyBaseline,d.phraseEnergy,.14,dt);
- const lift=clamp((d.phraseEnergy-d.energyBaseline)*5);
- const familiar=refrain.repeat;
- const opportunity=lift*.65+familiar*.45+clamp(d.accent)*.22;
- if(active&&d.drive>.42&&d.comfort>.38&&d.confidence>.60&&d.bodyEnergy>.35&&opportunity>.44&&d.clock-d.lastBeat<.14&&d.clock-d.lastRelease>Math.max(7,d.period*12)&&d.releaseDuration===0){
-  d.lastRelease=d.clock;d.releaseAge=0;
-  d.releaseDuration=Math.max(2.4,d.period*(familiar>.55?8:5));
-  d.releaseStrength=clamp(.35+d.comfort*.45+opportunity*.35);
-  d.releaseDirection=Math.abs(d.swayX)>.025?Math.sign(d.swayX):(Math.random()<.5?-1:1);
-  if(cfg.danceSpin>0&&d.turnDuration===0&&opportunity>.64){
-   d.lastTurn=d.clock;d.turnProgress=0;d.turnDuration=Math.max(2.8,d.period*6);
-   const a=d.phraseHeading+Math.PI*.35,el=(Math.random()*2-1)*1.2,sign=d.releaseDirection;
-   d.turnAxis=[sign*Math.sin(el),sign*Math.cos(el)*Math.cos(a),sign*Math.cos(el)*Math.sin(a)];
-  }
- }
- let release=0;
- if(d.releaseDuration>0){
-  d.releaseAge+=dt;
-  const u=clamp(d.releaseAge/d.releaseDuration);
-  release=Math.pow(Math.sin(Math.PI*u),2)*d.releaseStrength;
-  if(u>=1)d.releaseDuration=0;
- }
- d.prev=onset;
- if(d.clock-d.lastBeat>d.period*2.4)d.confidence=approach(d.confidence,0,2.4,dt);
- d.engage=approach(d.engage,active?Math.pow(d.confidence,.65/Math.sqrt(cfg.danceRhythm))*clamp(level*9*Math.sqrt(cfg.danceRhythm)):0,active?3.1:3.2,dt);
- d.phase=(d.phase+dt*2*Math.PI/d.period)%(Math.PI*4);
- d.accent*=Math.exp(-dt*5);
- d.mean=approach(d.mean,level,1.2,dt);
- rememberPhrase(dt);
- // The particles hear individual notes. The body dances to the larger pulse.
- // One weight transfer over several beats; tempo changes slowly, never reset the body on an onset.
- d.bodyEnergy=approach(d.bodyEnergy,d.engage,.85,dt);
- const quality=danceWords[d.word]||danceWords.float;
- for(let i=0;i<5;i++)d.style[i]=approach(d.style[i],quality.v[i],1.25,dt);
- const [space,weight,turn,expand,pace]=d.style;
- d.bodyRate=approach(d.bodyRate,Math.PI/(Math.max(.32,d.period)*(5-2.2*d.drive))*pace,.75,dt);
- d.bodyPhase=(d.bodyPhase+dt*d.bodyRate)%(Math.PI*2);
- d.bodyAccent=approach(d.bodyAccent,clamp(d.accent*.55+Math.max(0,level-d.mean)*.8),1.4,dt);
- d.bodyMood=approach(d.bodyMood,d.mean, .65,dt);
- const e=d.bodyEnergy,tempo=Math.min(1.15,.5/d.period),returning=refrain.repeat;
- const sway=Math.sin(d.bodyPhase);
- const beat=(1+Math.cos(d.bodyPhase*2))*.5;
- const emphasis=d.bodyAccent;
- d.moveAge+=dt;d.stepAge+=dt;d.jumpAge+=dt;
- const stepU=clamp(d.stepAge/d.stepDuration),jumpU=clamp(d.jumpAge/d.jumpDuration);
- const stepArc=Math.pow(Math.sin(Math.PI*stepU),2)*d.stepPower;
- const jumpArc=Math.pow(Math.sin(Math.PI*jumpU),2)*d.jumpPower;
- const stepWeight=(1-Math.cos(Math.PI*stepU))*.5;
- d.stepOffset=approach(d.stepOffset,d.move==='step'?d.stepSide*(2*stepWeight-1)*.07*cfg.danceSteps:0,2.5,dt);
- d.gesture=approach(d.gesture,e*(.035*d.bodyMood+.06*emphasis),1.3,dt);
- const desiredZoom=1+e*(.13*sway+.06*beat+.16*emphasis)*(1+.32*returning)*expand+d.gesture+e*release*.34*(.4+.6*d.drive);
- d.zoom=approach(d.zoom,Math.max(.55,1+(desiredZoom-1)*cfg.danceScale),2.2,dt);
- // Whole-body weight shift: translate the shared origin, not individual particles.
- // Two-beat lateral sway, with a softer vertical lift on each accent.
- const desiredX=e*(.13*sway+.018*Math.sin(d.bodyPhase*2))*(1+.25*returning)+d.gesture*.22+e*release*.14*d.releaseDirection;
- const desiredY=e*(-.025*beat-.025*emphasis+.035*Math.cos(d.bodyPhase)-release*.09);
- d.swayX=approach(d.swayX,Math.max(-.32,Math.min(.32,desiredX*cfg.danceSway*space+e*d.stepOffset)),2.2,dt);
- d.swayY=approach(d.swayY,Math.max(-.38,Math.min(.24,desiredY*cfg.danceSway*weight-e*(.19*jumpArc*cfg.danceJump+.065*stepArc*cfg.danceSteps)*weight)),3.5,dt);
- const speed=(.26+.24*tempo+.16*beat+.28*emphasis)*e*(1+.18*returning+release*1.35)*cfg.danceSpin*turn*(.55+.85*d.drive);
- // Gesture weight shifts: nod up/down, turn left/right, roll both ways.
- // Signed axes remove the former permanent positive roll bias.
- for(let k=0;k<3;k++){const remembered=refrain.axis?mix(d.axis[k],refrain.axis[k],returning*.65):d.axis[k];d.axisBlend[k]=approach(d.axisBlend[k],remembered,.8,dt)}
- const phraseAge=Math.max(0,(d.clock-d.lastGesture)/d.period);
- const breathe=.68+.32*Math.cos(Math.PI*clamp(phraseAge/d.gestureBeats));
- const [ax,ay,az]=d.axisBlend;
- const target=[speed*(ax*breathe+.36*Math.sin(d.bodyPhase)),.075*(1-e)+speed*(ay*breathe+.25*Math.sin(d.bodyPhase+1.7)),speed*(az*breathe+.28*Math.cos(d.bodyPhase))];
- for(let k=0;k<3;k++)d.velocity[k]=approach(d.velocity[k],target[k],1.25,dt);
- // Integrate angular velocity as a normalized quaternion: continuous rotation around any axis.
- let [vx,vy,vz]=d.velocity;
- if(d.turnDuration>0){
-  const u=d.turnProgress/d.turnDuration;
-  const next=Math.min(1,(d.turnProgress+dt)/d.turnDuration);
-  const ease=t=>t-Math.sin(2*Math.PI*t)/(2*Math.PI);
-  const turnRate=(ease(next)-ease(u))*2*Math.PI/dt*Math.min(1.6,cfg.danceSpin);
-  const blend=Math.pow(Math.sin(Math.PI*(u+next)/2),2)*Math.min(1,cfg.danceSpin);
-  vx=vx*(1-blend)+d.turnAxis[0]*turnRate;
-  vy=vy*(1-blend)+d.turnAxis[1]*turnRate;
-  vz=vz*(1-blend)+d.turnAxis[2]*turnRate;
-  d.turnProgress+=dt;
-  if(next>=1)d.turnDuration=0;
- }
- const mag=Math.hypot(vx,vy,vz),half=mag*dt*.5;
+ d.onsetPrev=hit;
+ if(d.clock-d.lastHit>1.4)d.regularity=approach(d.regularity,0,2,dt);
+ const total=bass+mid+treble+.001;
+ const percussive=clamp((bass/total-.22)*2.2+lowFlux*3);
+ // Style is a continuous acoustic estimate, not a genre label.
+ const clubTarget=audible*clamp(.62*d.regularity+.38*percussive);
+ d.club=approach(d.club,clubTarget,2.4,dt);
+ d.flow=approach(d.flow,audible*(1-d.club)*clamp((mid+treble)*1.2),1.6,dt);
+ d.activity=approach(d.activity,audible,3,dt);
+ d.pulse=approach(d.pulse,hit,hit>d.pulse?18:6,dt);
+ d.accent*=Math.exp(-dt*4);d.step*=Math.exp(-dt*2.8);d.turn*=Math.exp(-dt*.9);
+ d.phrase=approach(d.phrase,level,1.1,dt);
+ const contrast=(d.mid-d.bass)/(d.mid+d.bass+.03);
+ const club=d.club,flow=d.flow,e=d.activity;
+ const broad=flow*contrast;
+ const kick=club*d.pulse;
+ const desiredX=e*cfg.danceSway*(.12*broad+.09*d.step*club)+e*cfg.danceSteps*.055*d.step;
+ const desiredY=e*cfg.danceSway*(-.04*flow*(d.treble-d.bass)) - e*cfg.danceJump*.20*kick -e*cfg.danceSteps*.045*Math.abs(d.step)*club;
+ const desiredZoom=1+cfg.danceScale*e*(.13*flow*(d.mid-.35)+.28*kick+.12*d.accent*club);
+ d.swayX=approach(d.swayX,Math.max(-.32,Math.min(.32,desiredX)),2.8+club*2,dt);
+ d.swayY=approach(d.swayY,Math.max(-.38,Math.min(.24,desiredY)),3+club*5,dt);
+ d.zoom=approach(d.zoom,Math.max(.55,desiredZoom),2.4+club*3,dt);
+ const spin=cfg.danceSpin*e;
+ const motion=(.35*flow+.75*club+.9*kick)*spin;
+ const target=[motion*d.axis[0]+d.turn*d.turnAxis[0]*spin,.075*(1-e)+motion*d.axis[1]+d.turn*d.turnAxis[1]*spin,motion*d.axis[2]+d.turn*d.turnAxis[2]*spin];
+ for(let i=0;i<3;i++)d.velocity[i]=approach(d.velocity[i],target[i],1.7+club*1.8,dt);
+ const [vx,vy,vz]=d.velocity,mag=Math.hypot(vx,vy,vz),half=mag*dt*.5;
  if(mag>1e-7){
   const a=Math.cos(half),f=Math.sin(half)/mag,b=vx*f,c=vy*f,fz=vz*f;
   const [w,x,y,z]=d.q;
