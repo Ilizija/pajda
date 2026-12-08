@@ -33,7 +33,7 @@ const clamp=x=>Math.max(0,Math.min(1,x)),mix=(a,b,t)=>a+(b-a)*t,approach=(a,b,k,
 let W,H,R,dpr,ctx,an,stream,src,wave,freq,active=false,level=0,floor=.0015,last=0,rot=0,heat=0,vocal=0;
 const BANDS=64,band=new Float32Array(BANDS),ranges=[];
 // Independent rhythm layer: never alters the existing measured particle response.
-const rhythm={clock:0,prev:0,fast:0,slow:0,fluxAvg:0,lastBeat:-10,intervals:[],period:.5,confidence:0,engage:0,phase:0,accent:0,zoom:1,swayX:0,swayY:0,q:[1,0,0,0],velocity:[0,.075,0],axis:[.35,.88,.22],count:0,mean:0,accentMean:0,gesture:0,lastTurn:-20,turnProgress:0,turnDuration:0,turnAxis:[0,0,1],phraseHeading:0,lastGesture:-10,gestureBeats:4,gestureStart:0,axisBlend:[0,0,0],texture:0,texturePrev:0};
+const rhythm={clock:0,prev:0,fast:0,slow:0,fluxAvg:0,lastBeat:-10,intervals:[],period:.5,confidence:0,engage:0,phase:0,accent:0,zoom:1,swayX:0,swayY:0,q:[1,0,0,0],velocity:[0,.075,0],axis:[.35,.88,.22],count:0,mean:0,accentMean:0,gesture:0,lastTurn:-20,turnProgress:0,turnDuration:0,turnAxis:[0,0,1],phraseHeading:0,lastGesture:-10,gestureBeats:4,gestureStart:0,axisBlend:[0,0,0],texture:0,texturePrev:0,bodyPhase:0,bodyRate:0,bodyEnergy:0,bodyAccent:0,bodyMood:0};
 const rhythmPrev=new Float32Array(BANDS);
 // Local musical phrase memory. Match evolving spectral patterns, not merely loudness.
 const refrain={time:0,frames:[],match:0,repeat:0,lastMatch:-100,axis:null};
@@ -74,7 +74,7 @@ function rememberPhrase(dt){
  }
 }
 
-function resetRhythm(){resetRefrain();rhythm.prev=0;rhythm.fast=0;rhythm.slow=0;rhythm.fluxAvg=0;rhythm.lastBeat=-10;rhythm.intervals.length=0;rhythm.confidence=0;rhythm.engage=0;rhythm.accent=0;rhythm.phase=0;rhythm.zoom=1;rhythm.count=0;rhythm.clock=0;rhythm.mean=0;rhythm.accentMean=0;rhythm.gesture=0;rhythm.lastTurn=-20;rhythm.turnProgress=0;rhythm.turnDuration=0;rhythm.lastGesture=-10;rhythm.gestureBeats=4;rhythm.gestureStart=0;rhythm.texture=0;rhythm.texturePrev=0;rhythmPrev.fill(0)}
+function resetRhythm(){resetRefrain();rhythm.prev=0;rhythm.fast=0;rhythm.slow=0;rhythm.fluxAvg=0;rhythm.lastBeat=-10;rhythm.intervals.length=0;rhythm.confidence=0;rhythm.engage=0;rhythm.accent=0;rhythm.phase=0;rhythm.zoom=1;rhythm.count=0;rhythm.clock=0;rhythm.mean=0;rhythm.accentMean=0;rhythm.gesture=0;rhythm.lastTurn=-20;rhythm.turnProgress=0;rhythm.turnDuration=0;rhythm.lastGesture=-10;rhythm.gestureBeats=4;rhythm.gestureStart=0;rhythm.texture=0;rhythm.texturePrev=0;rhythm.bodyPhase=0;rhythm.bodyRate=0;rhythm.bodyEnergy=0;rhythm.bodyAccent=0;rhythm.bodyMood=0;rhythmPrev.fill(0)}
 function rhythmicMotion(dt){
  const d=rhythm;d.clock+=dt;
  let low=0,flux=0;
@@ -114,11 +114,11 @@ function rhythmicMotion(dt){
   d.texture=contrast;
   const textureChange=contrast-d.texturePrev;
   const phraseAge=(d.clock-d.lastGesture)/d.period;
-  if(d.confidence>.4&&(phraseAge>d.gestureBeats||(phraseAge>2&&Math.abs(textureChange)>.22&&onset>d.accentMean*1.1))){
+  if(d.confidence>.4&&(phraseAge>d.gestureBeats||(phraseAge>6&&Math.abs(textureChange)>.28&&onset>d.accentMean*1.35))){
    d.lastGesture=d.clock;d.gestureStart=d.count;
    // Music determines when and how intensely to move; bounded variation
    // prevents a repeated mechanical dance sequence.
-   d.gestureBeats=3+Math.floor(Math.random()*5);
+   d.gestureBeats=8+Math.floor(Math.random()*9);
    d.phraseHeading+=(Math.random()<.5?-1:1)*(Math.PI*.65+Math.random()*Math.PI*.75);
    const elev=(Math.random()*2-1)*1.15;
    const h=d.phraseHeading;
@@ -129,7 +129,7 @@ function rhythmicMotion(dt){
   // Occasional flourish: an unusually strong, well-locked accent can initiate
   // one complete turn, with a smooth speed envelope and musical duration.
   if(d.confidence>.72&&d.intervals.length>=5&&d.clock-d.lastTurn>Math.max(8,d.period*14)&&onset>Math.max(.065,d.accentMean*1.85)&&d.turnDuration===0){
-   d.lastTurn=d.clock;d.turnProgress=0;d.turnDuration=Math.max(2.2,d.period*5);
+   d.lastTurn=d.clock;d.turnProgress=0;d.turnDuration=Math.max(3.5,d.period*8);
    const dir=Math.random()<.5?-1:1;
    const a=d.phraseHeading+Math.PI*.35,el=(Math.random()*2-1)*1.2;
    const axis=[dir*Math.sin(el),dir*Math.cos(el)*Math.cos(a),dir*Math.cos(el)*Math.sin(a)],n=Math.hypot(...axis);
@@ -144,28 +144,35 @@ function rhythmicMotion(dt){
  d.accent*=Math.exp(-dt*5);
  d.mean=approach(d.mean,level,1.2,dt);
  rememberPhrase(dt);
- const e=d.engage,tempo=.5/d.period,returning=refrain.repeat;
- const sway=Math.sin(d.phase*.5);
- const beat=(1+Math.cos(d.phase))*.5;
- const emphasis=clamp(d.accent*.75+Math.max(0,level-d.mean)*1.3);
- d.gesture=approach(d.gesture,e*(.045*Math.tanh((d.fast-d.slow)*9)+.04*emphasis),2.8,dt);
- const desiredZoom=1+e*(.15*sway+.15*beat+.23*emphasis)*(1+.32*returning)+d.gesture;
- d.zoom=approach(d.zoom,desiredZoom,4.8,dt);
+ // The particles hear individual notes. The body dances to the larger pulse.
+ // One weight transfer over several beats; tempo changes slowly, never reset the body on an onset.
+ d.bodyEnergy=approach(d.bodyEnergy,d.engage,.85,dt);
+ d.bodyRate=approach(d.bodyRate,Math.PI/(Math.max(.38,d.period)*4),.75,dt);
+ d.bodyPhase=(d.bodyPhase+dt*d.bodyRate)%(Math.PI*2);
+ d.bodyAccent=approach(d.bodyAccent,clamp(d.accent*.55+Math.max(0,level-d.mean)*.8),1.4,dt);
+ d.bodyMood=approach(d.bodyMood,d.mean, .65,dt);
+ const e=d.bodyEnergy,tempo=Math.min(1.15,.5/d.period),returning=refrain.repeat;
+ const sway=Math.sin(d.bodyPhase);
+ const beat=(1+Math.cos(d.bodyPhase*2))*.5;
+ const emphasis=d.bodyAccent;
+ d.gesture=approach(d.gesture,e*(.035*d.bodyMood+.06*emphasis),1.3,dt);
+ const desiredZoom=1+e*(.13*sway+.06*beat+.16*emphasis)*(1+.32*returning)+d.gesture;
+ d.zoom=approach(d.zoom,desiredZoom,2.2,dt);
  // Whole-body weight shift: translate the shared origin, not individual particles.
  // Two-beat lateral sway, with a softer vertical lift on each accent.
- const desiredX=e*(.12*sway+.024*Math.sin(d.phase))*(1+.25*returning)+d.gesture*.22;
- const desiredY=e*(-.045*beat-.035*emphasis+.018*Math.cos(d.phase*.5));
- d.swayX=approach(d.swayX,desiredX,3.8,dt);
- d.swayY=approach(d.swayY,desiredY,4.5,dt);
- const speed=(.40+.56*tempo+.42*beat+.46*emphasis)*e*(1+.22*returning);
+ const desiredX=e*(.13*sway+.018*Math.sin(d.bodyPhase*2))*(1+.25*returning)+d.gesture*.22;
+ const desiredY=e*(-.025*beat-.025*emphasis+.035*Math.cos(d.bodyPhase));
+ d.swayX=approach(d.swayX,desiredX,2.2,dt);
+ d.swayY=approach(d.swayY,desiredY,2.4,dt);
+ const speed=(.26+.24*tempo+.16*beat+.28*emphasis)*e*(1+.18*returning);
  // Gesture weight shifts: nod up/down, turn left/right, roll both ways.
  // Signed axes remove the former permanent positive roll bias.
- for(let k=0;k<3;k++){const remembered=refrain.axis?mix(d.axis[k],refrain.axis[k],returning*.65):d.axis[k];d.axisBlend[k]=approach(d.axisBlend[k],remembered,1.6,dt)}
+ for(let k=0;k<3;k++){const remembered=refrain.axis?mix(d.axis[k],refrain.axis[k],returning*.65):d.axis[k];d.axisBlend[k]=approach(d.axisBlend[k],remembered,.8,dt)}
  const phraseAge=Math.max(0,(d.clock-d.lastGesture)/d.period);
  const breathe=.68+.32*Math.cos(Math.PI*clamp(phraseAge/d.gestureBeats));
  const [ax,ay,az]=d.axisBlend;
- const target=[speed*(ax*breathe+.30*Math.sin(d.phase*.5)),.075*(1-e)+speed*(ay*breathe+.18*Math.sin(d.phase*.5+1.7)),speed*(az*breathe+.23*Math.cos(d.phase*.5))];
- for(let k=0;k<3;k++)d.velocity[k]=approach(d.velocity[k],target[k],2.1,dt);
+ const target=[speed*(ax*breathe+.36*Math.sin(d.bodyPhase)),.075*(1-e)+speed*(ay*breathe+.25*Math.sin(d.bodyPhase+1.7)),speed*(az*breathe+.28*Math.cos(d.bodyPhase))];
+ for(let k=0;k<3;k++)d.velocity[k]=approach(d.velocity[k],target[k],1.25,dt);
  // Integrate angular velocity as a normalized quaternion: continuous rotation around any axis.
  let [vx,vy,vz]=d.velocity;
  if(d.turnDuration>0){
