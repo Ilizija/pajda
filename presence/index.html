@@ -36,10 +36,10 @@ const BANDS=64,band=new Float32Array(BANDS),ranges=[];
 // Independent rhythm layer: never alters the existing measured particle response.
 // Causal dance: measured sound only. No projected beat clock, random choreography,
 // scheduled turns, or continuation of an anticipated refrain.
-const rhythm={zoom:1,swayX:0,swayY:0,q:[1,0,0,0],velocity:[0,.075,0],previous:new Float32Array(BANDS),bass:0,mid:0,treble:0,kick:0,texture:0,pulse:0,activity:0,accent:0,flow:0,club:0,step:0,side:1,heading:0,axis:[0,1,0],lastHit:-10,clock:0,intervals:[],regularity:0,turn:0,turnAxis:[0,1,0],onsetPrev:0,phrase:0,baseline:0,gaze:[0,0,0],gazeGoal:[0,0,0],gazeSpeed:[0,0,0],lastLook:-10,lastSpin:-20,spinAngle:0,spinSign:1,spinVector:[0,1,0],spinProgress:0,spinRate:0,driftQ:[1,0,0,0],driftAxis:[0,1,0],driftGoal:[0,1,0],driftVelocity:[0,.075,0]};
+const rhythm={zoom:1,swayX:0,swayY:0,q:[1,0,0,0],velocity:[0,.075,0],previous:new Float32Array(BANDS),bass:0,mid:0,treble:0,kick:0,texture:0,pulse:0,activity:0,accent:0,flow:0,club:0,step:0,side:1,heading:0,axis:[0,1,0],lastHit:-10,clock:0,intervals:[],regularity:0,turn:0,turnAxis:[0,1,0],onsetPrev:0,phrase:0,baseline:0,gaze:[0,0,0],gazeGoal:[0,0,0],gazeSpeed:[0,0,0],lastLook:-10,lastSpin:-20,spinAngle:0,spinSign:1,spinVector:[0,1,0],spinProgress:0,spinRate:0,driftQ:[1,0,0,0],driftAxis:[0,1,0],driftGoal:[0,1,0],driftVelocity:[0,.075,0],attention:1,attentionGoal:1,holdUntil:0,lastGesture:-10,gestureUntil:0,gestureWeight:1,gestureTarget:1,softX:0,softY:0,softZ:1,carry:[0,0,0],familiarity:0};
 function resetRhythm(){
  const d=rhythm;d.previous.fill(0);d.bass=d.mid=d.treble=d.kick=d.texture=d.pulse=d.activity=d.accent=d.flow=d.club=d.step=d.regularity=d.turn=d.onsetPrev=d.phrase=d.baseline=0;
- d.clock=0;d.lastHit=-10;d.intervals.length=0;d.side=1;d.heading=0;d.gaze=[0,0,0];d.gazeGoal=[0,0,0];d.gazeSpeed=[0,0,0];d.lastLook=-10;d.lastSpin=-20;d.spinAngle=0;d.spinProgress=0;d.spinRate=0;
+ d.clock=0;d.lastHit=-10;d.intervals.length=0;d.side=1;d.heading=0;d.gaze=[0,0,0];d.gazeGoal=[0,0,0];d.gazeSpeed=[0,0,0];d.lastLook=-10;d.lastSpin=-20;d.spinAngle=0;d.spinProgress=0;d.spinRate=0;d.attention=d.attentionGoal=1;d.holdUntil=0;d.lastGesture=-10;d.gestureUntil=0;d.gestureWeight=d.gestureTarget=1;d.familiarity=0;
 }
 function rhythmicMotion(dt){
  const d=rhythm;d.clock+=dt;
@@ -68,17 +68,35 @@ function rhythmicMotion(dt){
   d.side*=-1;
   d.step=d.side*clamp(hit*2);
   d.accent=Math.max(d.accent,hit);
+  // Human-inspired phrasing: choose whether to respond, sustain, suspend,
+  // or release on a real musical event. Variation never fabricates a beat.
+  if(d.clock>d.gestureUntil&&d.spinAngle===0){
+   const strength=clamp(hit/Math.max(.05,d.baseline*3));
+   const chance=Math.random();
+   d.lastGesture=d.clock;
+   const restChance=.16+.20*(1-d.club);
+   if(chance<restChance&&strength<.85){
+    d.attentionGoal=.12+Math.random()*.23;
+    d.holdUntil=d.clock+.45+Math.random()*1.45;
+    d.gestureTarget=.35;
+    d.gestureUntil=d.holdUntil;
+   }else{
+    d.attentionGoal=.65+Math.random()*.35;
+    d.gestureTarget=.65+Math.random()*.45+strength*.25;
+    d.gestureUntil=d.clock+1.1+Math.random()*2.2;
+   }
+  }
   // A real accent changes direction; a stronger accent supplies more angular impulse.
   const tilt=clamp((mid+treble)/(bass+mid+treble+.001));
   d.heading+=d.side*(.5+hit*1.8);
   d.axis=[Math.sin(d.heading)*tilt,Math.cos(d.heading)*(.4+.6*tilt),d.side*(1-tilt)*.7];
   // Look toward the changing musical texture. Hold a pose rather than
   // indefinitely accumulating rotation in one direction.
-  if(d.clock-d.lastLook>.65){
+  if(d.clock-d.lastLook>.65&&d.clock>=d.holdUntil){
    d.lastLook=d.clock;
    const weight=(bass-mid)/(bass+mid+.03);
    const brightness=(treble-mid)/(treble+mid+.03);
-   const amplitude=.18+.48*hit;
+   const amplitude=(.18+.48*hit)*d.gestureWeight;
    d.gazeGoal=[amplitude*Math.max(-1,Math.min(1,weight*1.8+brightness*.7)),amplitude*Math.sin(d.heading),amplitude*.55*d.side];
   }
   // An exceptional measured accent can initiate a complete, smooth turn
@@ -88,7 +106,7 @@ function rhythmicMotion(dt){
    const pitch=(bass-mid)/(bass+mid+.03),roll=(treble-bass)/(treble+bass+.03);
    const v=[pitch*2+Math.sin(d.heading),Math.cos(d.heading),roll*1.6+d.side*.35];
    const n=Math.hypot(...v)||1;d.spinVector=v.map(x=>x/n);
-   d.driftGoal=d.spinVector.slice();
+   d.driftGoal=d.spinVector.slice();d.attentionGoal=1;d.holdUntil=0;d.gestureTarget=1.2;
   }
  }
  d.onsetPrev=hit;
@@ -105,21 +123,34 @@ function rhythmicMotion(dt){
  d.phrase=approach(d.phrase,level,1.1,dt);
  const contrast=(d.mid-d.bass)/(d.mid+d.bass+.03);
  const club=d.club,flow=d.flow,e=d.activity;
+ d.familiarity=approach(d.familiarity,audible*d.regularity,.12,dt);
+ if(d.clock>=d.holdUntil&&d.attentionGoal<.5)d.attentionGoal=1;
+ d.attention=approach(d.attention,d.attentionGoal,1.8,dt);
+ d.gestureWeight=approach(d.gestureWeight,d.gestureTarget,1.1,dt);
+ const expression=d.attention*d.gestureWeight*(.85+.2*d.familiarity);
  const broad=flow*contrast;
  const kick=club*d.pulse;
  const desiredX=e*cfg.danceSway*(.12*broad+.09*d.step*club)+e*cfg.danceSteps*.055*d.step;
  const desiredY=e*cfg.danceSway*(-.04*flow*(d.treble-d.bass)) - e*cfg.danceJump*.20*kick -e*cfg.danceSteps*.045*Math.abs(d.step)*club;
  const desiredZoom=1+cfg.danceScale*e*(.13*flow*(d.mid-.35)+.28*kick+.12*d.accent*club);
- d.swayX=approach(d.swayX,Math.max(-.32,Math.min(.32,desiredX)),2.8+club*2,dt);
- d.swayY=approach(d.swayY,Math.max(-.38,Math.min(.24,desiredY)),3+club*5,dt);
- d.zoom=approach(d.zoom,Math.max(.55,desiredZoom),2.4+club*3,dt);
+ // Second-order movement: acceleration, follow-through and soft landing.
+ // Carry momentum through transitions; allow brief suspension without freezing particles.
+ const targets=[Math.max(-.32,Math.min(.32,desiredX*expression)),Math.max(-.38,Math.min(.24,desiredY*expression)),Math.max(.55,1+(desiredZoom-1)*expression)];
+ const current=[d.swayX,d.swayY,d.zoom];
+ for(let i=0;i<3;i++){
+  const spring=(i===1?15:9)+club*12;
+  const damping=2*Math.sqrt(spring)*(.93+.10*(1-d.attention));
+  d.carry[i]+=(spring*(targets[i]-current[i])-damping*d.carry[i])*dt;
+  current[i]+=d.carry[i]*dt;
+ }
+ [d.swayX,d.swayY,d.zoom]=current;
  // Bounded pose, with critically damped velocity: nod, lean, look around.
  const spin=cfg.danceSpin*e;
  const tilt=(d.bass-d.treble)/(d.bass+d.treble+.03);
  const liveGoal=[d.gazeGoal[0]+.16*tilt*flow,d.gazeGoal[1]+.13*d.step*club,d.gazeGoal[2]+.12*d.step];
  const k=8+club*9, damping=2*Math.sqrt(k);
  for(let i=0;i<3;i++){
-  const goal=Math.max(-.9,Math.min(.9,liveGoal[i]*Math.min(1.7,spin)));
+  const goal=Math.max(-.9,Math.min(.9,liveGoal[i]*Math.min(1.7,spin)*(.45+.55*d.attention)));
   d.gazeSpeed[i]+=(k*(goal-d.gaze[i])-damping*d.gazeSpeed[i])*dt;
   d.gaze[i]+=d.gazeSpeed[i]*dt;
  }
@@ -138,7 +169,7 @@ function rhythmicMotion(dt){
  const [pitch,yaw,roll]=d.gaze;
  // Restore the original subtle living rotation, independent of expressive gaze.
  // Major audible movements redirect its axis gradually, without snapping.
- const driftSpeed=.075*Math.min(1.7,cfg.danceSpin)*(1+.45*club);
+ const driftSpeed=.075*Math.min(1.7,cfg.danceSpin)*(1+.45*club)*(.25+.75*d.attention);
  for(let i=0;i<3;i++)d.driftVelocity[i]=approach(d.driftVelocity[i],d.driftGoal[i]*driftSpeed,.65,dt);
  const driftMag=Math.hypot(...d.driftVelocity);
  if(driftMag>1e-8){
