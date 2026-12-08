@@ -36,10 +36,10 @@ const BANDS=64,band=new Float32Array(BANDS),ranges=[];
 // Independent rhythm layer: never alters the existing measured particle response.
 // Causal dance: measured sound only. No projected beat clock, random choreography,
 // scheduled turns, or continuation of an anticipated refrain.
-const rhythm={zoom:1,swayX:0,swayY:0,q:[1,0,0,0],velocity:[0,.075,0],previous:new Float32Array(BANDS),bass:0,mid:0,treble:0,kick:0,texture:0,pulse:0,activity:0,accent:0,flow:0,club:0,step:0,side:1,heading:0,axis:[0,1,0],lastHit:-10,clock:0,intervals:[],regularity:0,turn:0,turnAxis:[0,1,0],onsetPrev:0,phrase:0,baseline:0,gaze:[0,0,0],gazeGoal:[0,0,0],gazeSpeed:[0,0,0],lastLook:-10,lastSpin:-20,spinAngle:0,spinSign:1,spinVector:[0,1,0],spinProgress:0,spinRate:0,driftQ:[1,0,0,0],driftAxis:[0,1,0],driftGoal:[0,1,0],driftVelocity:[0,.075,0],attention:1,attentionGoal:1,holdUntil:0,lastGesture:-10,gestureUntil:0,gestureWeight:1,gestureTarget:1,softX:0,softY:0,softZ:1,carry:[0,0,0],familiarity:0};
+const rhythm={zoom:1,swayX:0,swayY:0,q:[1,0,0,0],velocity:[0,.075,0],previous:new Float32Array(BANDS),bass:0,mid:0,treble:0,kick:0,texture:0,pulse:0,activity:0,accent:0,flow:0,club:0,step:0,side:1,heading:0,axis:[0,1,0],lastHit:-10,clock:0,intervals:[],regularity:0,turn:0,turnAxis:[0,1,0],onsetPrev:0,phrase:0,baseline:0,gaze:[0,0,0],gazeGoal:[0,0,0],gazeSpeed:[0,0,0],lastLook:-10,lastSpin:-20,spinAngle:0,spinSign:1,spinVector:[0,1,0],spinProgress:0,spinRate:0,driftQ:[1,0,0,0],driftAxis:[0,1,0],driftGoal:[0,1,0],driftVelocity:[0,.075,0],attention:1,attentionGoal:1,holdUntil:0,lastGesture:-10,gestureUntil:0,gestureWeight:1,gestureTarget:1,softX:0,softY:0,softZ:1,carry:[0,0,0],familiarity:0,charm:0,charmGoal:0,charmUntil:0,lastCharm:-20,charmSide:1};
 function resetRhythm(){
  const d=rhythm;d.previous.fill(0);d.bass=d.mid=d.treble=d.kick=d.texture=d.pulse=d.activity=d.accent=d.flow=d.club=d.step=d.regularity=d.turn=d.onsetPrev=d.phrase=d.baseline=0;
- d.clock=0;d.lastHit=-10;d.intervals.length=0;d.side=1;d.heading=0;d.gaze=[0,0,0];d.gazeGoal=[0,0,0];d.gazeSpeed=[0,0,0];d.lastLook=-10;d.lastSpin=-20;d.spinAngle=0;d.spinProgress=0;d.spinRate=0;d.attention=d.attentionGoal=1;d.holdUntil=0;d.lastGesture=-10;d.gestureUntil=0;d.gestureWeight=d.gestureTarget=1;d.familiarity=0;
+ d.clock=0;d.lastHit=-10;d.intervals.length=0;d.side=1;d.heading=0;d.gaze=[0,0,0];d.gazeGoal=[0,0,0];d.gazeSpeed=[0,0,0];d.lastLook=-10;d.lastSpin=-20;d.spinAngle=0;d.spinProgress=0;d.spinRate=0;d.attention=d.attentionGoal=1;d.holdUntil=0;d.lastGesture=-10;d.gestureUntil=0;d.gestureWeight=d.gestureTarget=1;d.familiarity=0;d.charm=0;d.charmGoal=0;d.charmUntil=0;d.lastCharm=-20;
 }
 function rhythmicMotion(dt){
  const d=rhythm;d.clock+=dt;
@@ -68,6 +68,13 @@ function rhythmicMotion(dt){
   d.side*=-1;
   d.step=d.side*clamp(hit*2);
   d.accent=Math.max(d.accent,hit);
+  // An occasional playful invitation, drawn from warm sustained midrange
+  // and a restrained accent. It is an aesthetic gesture, not inferred emotion.
+  const warmth=mid/(bass+mid+treble+.001);
+  if(d.clock-d.lastCharm>9&&warmth>.39&&d.flow>.18&&d.club<.56&&hit<.65&&Math.random()<.32){
+   d.lastCharm=d.clock;d.charmUntil=d.clock+2.2+warmth*2.1;
+   d.charmGoal=clamp(warmth*1.4);d.charmSide=d.side;
+  }
   // Human-inspired phrasing: choose whether to respond, sustain, suspend,
   // or release on a real musical event. Variation never fabricates a beat.
   if(d.clock>d.gestureUntil&&d.spinAngle===0){
@@ -128,6 +135,7 @@ function rhythmicMotion(dt){
  d.attention=approach(d.attention,d.attentionGoal,1.8,dt);
  d.gestureWeight=approach(d.gestureWeight,d.gestureTarget,1.1,dt);
  const expression=d.attention*d.gestureWeight*(.85+.2*d.familiarity);
+ d.charm=approach(d.charm,active&&d.clock<d.charmUntil?d.charmGoal*audible:0,.95,dt);
  const broad=flow*contrast;
  const kick=club*d.pulse;
  const desiredX=e*cfg.danceSway*(.12*broad+.09*d.step*club)+e*cfg.danceSteps*.055*d.step;
@@ -135,7 +143,7 @@ function rhythmicMotion(dt){
  const desiredZoom=1+cfg.danceScale*e*(.13*flow*(d.mid-.35)+.28*kick+.12*d.accent*club);
  // Second-order movement: acceleration, follow-through and soft landing.
  // Carry momentum through transitions; allow brief suspension without freezing particles.
- const targets=[Math.max(-.32,Math.min(.32,desiredX*expression)),Math.max(-.38,Math.min(.24,desiredY*expression)),Math.max(.55,1+(desiredZoom-1)*expression)];
+ const targets=[Math.max(-.32,Math.min(.32,desiredX*expression+d.charm*d.charmSide*.035*cfg.danceSway)),Math.max(-.38,Math.min(.24,desiredY*expression)),Math.max(.55,1+(desiredZoom-1)*expression+d.charm*.11*cfg.danceScale)];
  const current=[d.swayX,d.swayY,d.zoom];
  for(let i=0;i<3;i++){
   const spring=(i===1?15:9)+club*12;
@@ -147,7 +155,7 @@ function rhythmicMotion(dt){
  // Bounded pose, with critically damped velocity: nod, lean, look around.
  const spin=cfg.danceSpin*e;
  const tilt=(d.bass-d.treble)/(d.bass+d.treble+.03);
- const liveGoal=[d.gazeGoal[0]+.16*tilt*flow,d.gazeGoal[1]+.13*d.step*club,d.gazeGoal[2]+.12*d.step];
+ const liveGoal=[d.gazeGoal[0]+.16*tilt*flow-d.charm*.10,d.gazeGoal[1]+.13*d.step*club+d.charm*d.charmSide*.12,d.gazeGoal[2]+.12*d.step+d.charm*d.charmSide*.13];
  const k=8+club*9, damping=2*Math.sqrt(k);
  for(let i=0;i<3;i++){
   const goal=Math.max(-.9,Math.min(.9,liveGoal[i]*Math.min(1.7,spin)*(.45+.55*d.attention)));
@@ -193,12 +201,55 @@ const hotStops=[[0,[0,0,0]],[.34,[255,68,110]],[.66,[255,126,33]],[.86,[255,209,
 function hotColor(v){v=clamp(v);for(let i=1;i<hotStops.length;i++)if(v<=hotStops[i][0]){const [a,x]=hotStops[i-1],[b,y]=hotStops[i],f=(v-a)/(b-a);return x.map((n,j)=>Math.round(mix(n,y[j],f)))}return hotStops.at(-1)[1]}
 function colorFor(group,t){const base=bases[group],h=hotColor(Math.max(.34,t));const mixHeat=Math.pow(clamp((t-.45)/.55),1.5);return base.map((n,j)=>Math.round(mix(n,h[j],mixHeat)))}
 const color=(v)=>colorFor(1,v);
-const palette=Array.from({length:128},(_,i)=>colorFor(Math.floor(i/32),(i%32)/31));
-const sprites=palette.map((rgb,i)=>{
+const originalPalette=Array.from({length:128},(_,i)=>colorFor(Math.floor(i/32),(i%32)/31));
+function makeSprites(palette){return palette.map((rgb,i)=>{
  const t=(i%32)/31,a=document.createElement('canvas');a.width=a.height=96;const q=a.getContext('2d');
  const glow=q.createRadialGradient(48,48,3,48,48,48);glow.addColorStop(0,'rgba('+rgb.join(',')+','+(.05+.28*t*t)+')');glow.addColorStop(.24,'rgba('+rgb.join(',')+','+(.018+.12*t*t)+')');glow.addColorStop(.55,'rgba('+rgb.join(',')+','+(.004+.035*t*t)+')');glow.addColorStop(1,'rgba('+rgb.join(',')+',0)');q.fillStyle=glow;q.fillRect(0,0,96,96);
  const lit=rgb.map(v=>Math.round(v*.55+255*.45)),dark=rgb.map(v=>Math.round(v*(.25+.45*t)));
- const shade=q.createRadialGradient(43,42,1,49,49,15);shade.addColorStop(0,'rgb('+lit.map(v=>Math.round(v*.45+255*.55)).join(',')+')');shade.addColorStop(.26,'rgb('+lit.join(',')+')');shade.addColorStop(.68,'rgb('+rgb.join(',')+')');shade.addColorStop(1,'rgb('+dark.join(',')+')');q.beginPath();q.arc(48,48,11,0,Math.PI*2);q.fillStyle=shade;q.fill();return a});
+ const shade=q.createRadialGradient(43,42,1,49,49,15);shade.addColorStop(0,'rgb('+lit.map(v=>Math.round(v*.45+255*.55)).join(',')+')');shade.addColorStop(.26,'rgb('+lit.join(',')+')');shade.addColorStop(.68,'rgb('+rgb.join(',')+')');shade.addColorStop(1,'rgb('+dark.join(',')+')');q.beginPath();q.arc(48,48,11,0,Math.PI*2);q.fillStyle=shade;q.fill();return a})}
+let palette=originalPalette,sprites=makeSprites(palette);
+// Live chromatic interpretation. Frequency retains its own color identity,
+// while musical texture moves the entire palette. No fixed genre or song lookup.
+const chroma={colors:originalPalette.map(v=>v.slice()),hue:0,sat:1,age:0,lastKey:'',cache:new Map()};
+function hsl(h,s,l){
+ h=((h%360)+360)%360/60;const a=(1-Math.abs(2*l-1))*s,b=a*(1-Math.abs(h%2-1)),m=l-a/2;
+ const r=h<1?[a,b,0]:h<2?[b,a,0]:h<3?[0,a,b]:h<4?[0,b,a]:h<5?[b,0,a]:[a,0,b];
+ return r.map(x=>Math.round(clamp(x+m)*255));
+}
+function musicalColor(dt){
+ let sum=0,centroid=0,spread=0;
+ for(let i=0;i<BANDS;i++){const w=band[i]*band[i];sum+=w;centroid+=w*i/(BANDS-1)}
+ centroid/=Math.max(.00001,sum);
+ for(let i=0;i<BANDS;i++)spread+=band[i]*band[i]*Math.pow(i/(BANDS-1)-centroid,2);
+ spread=Math.sqrt(spread/Math.max(.00001,sum));
+ const live=active?clamp(level*12):0;
+ const warm=rhythm.mid/(rhythm.bass+rhythm.mid+rhythm.treble+.001);
+ // Warmth, brightness, percussive regularity and spectral spread are measured, not predicted.
+ const shift=live*(rhythm.club*100+(centroid-.40)*110-warm*40-rhythm.charm*38);
+ chroma.hue=approach(chroma.hue,shift,1.2,dt);
+ chroma.sat=approach(chroma.sat,.68+.30*live*clamp(spread*3+rhythm.club*.5),1.5,dt);
+ chroma.age+=dt;
+ if(chroma.age<.18)return;chroma.age=0;
+ const hue=Math.round(chroma.hue/8)*8,sat=Math.round(chroma.sat*10)/10;
+ const key=hue+':'+sat;
+ if(key===chroma.lastKey)return;
+ chroma.lastKey=key;
+ let entry=chroma.cache.get(key);
+ if(!entry){
+  const baseH=[267,310,210,164];
+  const p=Array.from({length:128},(_,i)=>{
+   const group=Math.floor(i/32),t=(i%32)/31;
+   const base=hsl(baseH[group]+hue,sat,.53);
+   const hot=hsl(18+hue*.35+35*t,.95,.52+.36*t);
+   const f=Math.pow(clamp((t-.38)/.62),1.4);
+   return base.map((v,j)=>Math.round(mix(v,hot[j],f)));
+  });
+  entry={palette:p,sprites:makeSprites(p)};
+  chroma.cache.set(key,entry);
+  if(chroma.cache.size>8)chroma.cache.delete(chroma.cache.keys().next().value);
+ }
+ palette=entry.palette;sprites=entry.sprites;
+}
 function resize(){dpr=Math.min(devicePixelRatio||1,1.6);W=innerWidth;H=innerHeight;c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);g.setTransform(dpr,0,0,dpr,0,0);R=Math.min(W,H)*.32}addEventListener('resize',resize);resize();
 // Keep the display awake only while the live visualizer is active and visible.
 let wakeLock=null,wakePending=false;
@@ -268,15 +319,16 @@ function sound(dt){
  vocal=approach(vocal,voiceTarget,voiceTarget>vocal?32:26,dt);
  m.style.height=(Math.pow(clamp(level),.65)*100).toFixed(1)+'%';
 }
-function draw(ms){requestAnimationFrame(draw);const t=ms/1000,dt=Math.min(.05,Math.max(.001,(ms-last)/1000||.016));last=ms;sound(dt);rhythmicMotion(dt);const mat=orientation(),zoom=rhythm.zoom,cx=W/2+Math.min(W,H)*rhythm.swayX,cy=H*.48+Math.min(W,H)*rhythm.swayY,r=R*.40*cfg.scale*cfg.core*zoom;
+function draw(ms){requestAnimationFrame(draw);const t=ms/1000,dt=Math.min(.05,Math.max(.001,(ms-last)/1000||.016));last=ms;sound(dt);rhythmicMotion(dt);musicalColor(dt);const mat=orientation(),zoom=rhythm.zoom,cx=W/2+Math.min(W,H)*rhythm.swayX,cy=H*.48+Math.min(W,H)*rhythm.swayY,r=R*.40*cfg.scale*cfg.core*zoom;
 g.globalCompositeOperation='source-over';g.fillStyle='#050308';g.fillRect(0,0,W,H);// Near-black space: the light originates at a single compact nucleus.
 const energy=band.reduce((sum,v)=>sum+v*v,0)/BANDS;
 const ignition=vocal;
 const nucleus=Math.max(1,r*(.012+.48*ignition));
 const bloom=g.createRadialGradient(cx,cy,0,cx,cy,nucleus*5);
 bloom.addColorStop(0,'rgba(255,248,235,'+(.025+.975*ignition)+')');
-bloom.addColorStop(.12,'rgba(220,175,255,'+(.015+.65*ignition)+')');
-bloom.addColorStop(.35,'rgba(123,63,255,'+(.004+.16*ignition)+')');
+const aura=palette[20].map(v=>Math.round(mix(v,255,.45))).join(',');
+bloom.addColorStop(.12,'rgba('+aura+','+(.015+.65*ignition)+')');
+bloom.addColorStop(.35,'rgba('+palette[10].join(',')+','+(.004+.16*ignition)+')');
 bloom.addColorStop(1,'rgba(60,20,100,0)');
 g.fillStyle=bloom;g.fillRect(cx-nucleus*5,cy-nucleus*5,nucleus*10,nucleus*10);
 // True 3D coordinates with separate perspective projections of roots and tips.
