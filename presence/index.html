@@ -33,9 +33,9 @@ const clamp=x=>Math.max(0,Math.min(1,x)),mix=(a,b,t)=>a+(b-a)*t,approach=(a,b,k,
 let W,H,R,dpr,ctx,an,stream,src,wave,freq,active=false,level=0,floor=.0015,last=0,rot=0,heat=0,vocal=0;
 const BANDS=64,band=new Float32Array(BANDS),ranges=[];
 // Independent rhythm layer: never alters the existing measured particle response.
-const rhythm={clock:0,prev:0,fast:0,slow:0,fluxAvg:0,lastBeat:-10,intervals:[],period:.5,confidence:0,engage:0,phase:0,accent:0,zoom:1,swayX:0,swayY:0,q:[1,0,0,0],velocity:[0,.075,0],axis:[.35,.88,.22],count:0,mean:0,accentMean:0,gesture:0,lastTurn:-20,turnProgress:0,turnDuration:0,turnAxis:[0,0,1]};
+const rhythm={clock:0,prev:0,fast:0,slow:0,fluxAvg:0,lastBeat:-10,intervals:[],period:.5,confidence:0,engage:0,phase:0,accent:0,zoom:1,swayX:0,swayY:0,q:[1,0,0,0],velocity:[0,.075,0],axis:[.35,.88,.22],count:0,mean:0,accentMean:0,gesture:0,lastTurn:-20,turnProgress:0,turnDuration:0,turnAxis:[0,0,1],phraseHeading:0,lastGesture:-10,gestureBeats:4,gestureStart:0,axisBlend:[0,0,0],texture:0,texturePrev:0};
 const rhythmPrev=new Float32Array(BANDS);
-function resetRhythm(){rhythm.prev=0;rhythm.fast=0;rhythm.slow=0;rhythm.fluxAvg=0;rhythm.lastBeat=-10;rhythm.intervals.length=0;rhythm.confidence=0;rhythm.engage=0;rhythm.accent=0;rhythm.phase=0;rhythm.zoom=1;rhythm.count=0;rhythm.clock=0;rhythm.mean=0;rhythm.accentMean=0;rhythm.gesture=0;rhythm.lastTurn=-20;rhythm.turnProgress=0;rhythm.turnDuration=0;rhythmPrev.fill(0)}
+function resetRhythm(){rhythm.prev=0;rhythm.fast=0;rhythm.slow=0;rhythm.fluxAvg=0;rhythm.lastBeat=-10;rhythm.intervals.length=0;rhythm.confidence=0;rhythm.engage=0;rhythm.accent=0;rhythm.phase=0;rhythm.zoom=1;rhythm.count=0;rhythm.clock=0;rhythm.mean=0;rhythm.accentMean=0;rhythm.gesture=0;rhythm.lastTurn=-20;rhythm.turnProgress=0;rhythm.turnDuration=0;rhythm.lastGesture=-10;rhythm.gestureBeats=4;rhythm.gestureStart=0;rhythm.texture=0;rhythm.texturePrev=0;rhythmPrev.fill(0)}
 function rhythmicMotion(dt){
  const d=rhythm;d.clock+=dt;
  let low=0,flux=0;
@@ -70,13 +70,30 @@ function rhythmicMotion(dt){
   let upper=0;for(let j=24;j<BANDS;j++)upper+=band[j]*band[j];
   upper=Math.sqrt(upper/(BANDS-24));
   const contrast=(upper-low)/(upper+low+.03);
-  d.axis=[.65*contrast,.65*Math.tanh(contrast*3),.45+.28*contrast];
+  // Signed motion on all three axes. Choose a new phrase direction on
+  // musical changes or after holding a gesture for several beats.
+  d.texture=contrast;
+  const textureChange=contrast-d.texturePrev;
+  const phraseAge=(d.clock-d.lastGesture)/d.period;
+  if(d.confidence>.4&&(phraseAge>d.gestureBeats||(phraseAge>2&&Math.abs(textureChange)>.22&&onset>d.accentMean*1.1))){
+   d.lastGesture=d.clock;d.gestureStart=d.count;
+   // Music determines when and how intensely to move; bounded variation
+   // prevents a repeated mechanical dance sequence.
+   d.gestureBeats=3+Math.floor(Math.random()*5);
+   d.phraseHeading+=(Math.random()<.5?-1:1)*(Math.PI*.65+Math.random()*Math.PI*.75);
+   const elev=(Math.random()*2-1)*1.15;
+   const h=d.phraseHeading;
+   d.axis=[Math.sin(elev),Math.cos(elev)*Math.cos(h),Math.cos(elev)*Math.sin(h)];
+   if(Math.random()<.20)d.axis=[contrast>=0?1:-1,Math.sin(h)*.24,Math.cos(h)*.24];
+  }
+  d.texturePrev=mix(d.texturePrev,contrast,.42);
   // Occasional flourish: an unusually strong, well-locked accent can initiate
   // one complete turn, with a smooth speed envelope and musical duration.
   if(d.confidence>.72&&d.intervals.length>=5&&d.clock-d.lastTurn>Math.max(8,d.period*14)&&onset>Math.max(.065,d.accentMean*1.85)&&d.turnDuration===0){
    d.lastTurn=d.clock;d.turnProgress=0;d.turnDuration=Math.max(2.2,d.period*5);
-   const dir=contrast>=0?1:-1;
-   const axis=[.25*contrast,.35*dir,.88*dir],n=Math.hypot(...axis);
+   const dir=Math.random()<.5?-1:1;
+   const a=d.phraseHeading+Math.PI*.35,el=(Math.random()*2-1)*1.2;
+   const axis=[dir*Math.sin(el),dir*Math.cos(el)*Math.cos(a),dir*Math.cos(el)*Math.sin(a)],n=Math.hypot(...axis);
    d.turnAxis=axis.map(v=>v/n);
   }
   d.accentMean=d.accentMean?mix(d.accentMean,onset,.18):onset;
@@ -101,7 +118,13 @@ function rhythmicMotion(dt){
  d.swayX=approach(d.swayX,desiredX,3.8,dt);
  d.swayY=approach(d.swayY,desiredY,4.5,dt);
  const speed=(.40+.56*tempo+.42*beat+.46*emphasis)*e;
- const target=[speed*(d.axis[0]+.32*Math.sin(d.phase)),.075*(1-e)+speed*d.axis[1],speed*(d.axis[2]+.27*Math.cos(d.phase))];
+ // Gesture weight shifts: nod up/down, turn left/right, roll both ways.
+ // Signed axes remove the former permanent positive roll bias.
+ for(let k=0;k<3;k++)d.axisBlend[k]=approach(d.axisBlend[k],d.axis[k],1.6,dt);
+ const phraseAge=Math.max(0,(d.clock-d.lastGesture)/d.period);
+ const breathe=.68+.32*Math.cos(Math.PI*clamp(phraseAge/d.gestureBeats));
+ const [ax,ay,az]=d.axisBlend;
+ const target=[speed*(ax*breathe+.30*Math.sin(d.phase*.5)),.075*(1-e)+speed*(ay*breathe+.18*Math.sin(d.phase*.5+1.7)),speed*(az*breathe+.23*Math.cos(d.phase*.5))];
  for(let k=0;k<3;k++)d.velocity[k]=approach(d.velocity[k],target[k],2.1,dt);
  // Integrate angular velocity as a normalized quaternion: continuous rotation around any axis.
  let [vx,vy,vz]=d.velocity;
