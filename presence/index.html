@@ -210,43 +210,64 @@ function makeSprites(palette){return palette.map((rgb,i)=>{
 let palette=originalPalette,sprites=makeSprites(palette);
 // Live chromatic interpretation. Frequency retains its own color identity,
 // while musical texture moves the entire palette. No fixed genre or song lookup.
-const chroma={colors:originalPalette.map(v=>v.slice()),hue:0,sat:1,age:0,lastKey:'',cache:new Map()};
+// Listen to musical development at multiple timescales. A culmination is
+// relative to the preceding passage, not merely a loud sample.
+const chroma={hue:270,sat:.85,brightness:.48,short:0,long:0,crest:0,tension:0,peak:0,age:0,liveAge:0,lastKey:'',cache:new Map(),rgb:[120,65,255],lastPeak:-20,clock:0,prevEnergy:0,centroid:.4};
 function hsl(h,s,l){
  h=((h%360)+360)%360/60;const a=(1-Math.abs(2*l-1))*s,b=a*(1-Math.abs(h%2-1)),m=l-a/2;
  const r=h<1?[a,b,0]:h<2?[b,a,0]:h<3?[0,a,b]:h<4?[0,b,a]:h<5?[b,0,a]:[a,0,b];
  return r.map(x=>Math.round(clamp(x+m)*255));
 }
 function musicalColor(dt){
- let sum=0,centroid=0,spread=0;
- for(let i=0;i<BANDS;i++){const w=band[i]*band[i];sum+=w;centroid+=w*i/(BANDS-1)}
+ const d=chroma;d.clock+=dt;
+ let sum=0,centroid=0,spread=0,occupied=0;
+ for(let i=0;i<BANDS;i++){const w=band[i]*band[i];sum+=w;centroid+=w*i/(BANDS-1);if(band[i]>.25)occupied++}
  centroid/=Math.max(.00001,sum);
  for(let i=0;i<BANDS;i++)spread+=band[i]*band[i]*Math.pow(i/(BANDS-1)-centroid,2);
  spread=Math.sqrt(spread/Math.max(.00001,sum));
  const live=active?clamp(level*12):0;
- const warm=rhythm.mid/(rhythm.bass+rhythm.mid+rhythm.treble+.001);
- // Warmth, brightness, percussive regularity and spectral spread are measured, not predicted.
- const shift=live*(rhythm.club*100+(centroid-.40)*110-warm*40-rhythm.charm*38);
- chroma.hue=approach(chroma.hue,shift,1.2,dt);
- chroma.sat=approach(chroma.sat,.68+.30*live*clamp(spread*3+rhythm.club*.5),1.5,dt);
- chroma.age+=dt;
- if(chroma.age<.18)return;chroma.age=0;
- const hue=Math.round(chroma.hue/8)*8,sat=Math.round(chroma.sat*10)/10;
- const key=hue+':'+sat;
- if(key===chroma.lastKey)return;
- chroma.lastKey=key;
- let entry=chroma.cache.get(key);
+ const rms=Math.sqrt(sum/BANDS);
+ const energy=live*clamp(.55*rms+.25*level+.20*occupied/BANDS);
+ if(live>.06)d.liveAge+=dt;else d.liveAge=Math.max(0,d.liveAge-dt*2);
+ d.short=approach(d.short,energy,2.2,dt);
+ d.long=approach(d.long,energy,d.liveAge<4?1.5:.085,dt);
+ d.crest=Math.max(d.short,d.crest*Math.exp(-dt*.075));
+ const lift=clamp((d.short-d.long)/Math.max(.055,d.long*.45));
+ const fullness=clamp(d.short/Math.max(.09,d.crest));
+ d.tension=approach(d.tension,live*lift,.8,dt);
+ // Recognize a sustained build followed by an audible accent or fuller texture.
+ // Silence, a single startup transient, or a loud steady passage is not a climax.
+ const culmination=d.liveAge>5&&d.short>.10&&d.clock-d.lastPeak>6&&fullness>.8&&
+  ((d.tension>.32&&rhythm.pulse>.16&&lift>.30)||(d.tension>.50&&lift>.65&&occupied/BANDS>.35));
+ if(culmination){d.peak=Math.max(d.peak,.80+.20*lift);d.lastPeak=d.clock;d.tension*=.35}
+ d.peak*=Math.exp(-dt*(live>.05?.55:3.2));
+ d.centroid=approach(d.centroid,live>.02?centroid:.4,2.5,dt);
+ const warmth=rhythm.mid/(rhythm.bass+rhythm.mid+rhythm.treble+.001);
+ // Wide, visible chromatic travel: dark indigo, blue/cyan, emerald, amber,
+ // coral, crimson and violet. Timbre sets the destination; energy sets light.
+ const targetHue=live>.02?260+(d.centroid-.38)*430+rhythm.club*120-warmth*105-rhythm.charm*65+d.tension*75:270;
+ d.hue=approach(d.hue,targetHue,1.7,dt);
+ d.sat=approach(d.sat,.74+.24*live*clamp(spread*3+rhythm.club*.6),2,dt);
+ d.brightness=approach(d.brightness,.38+.15*live+.11*d.tension+.13*d.peak,1.8,dt);
+ d.rgb=hsl(d.hue,d.sat,Math.min(.72,d.brightness+.08));
+ d.age+=dt;
+ if(d.age<.16)return;d.age=0;
+ const hue=Math.round(d.hue/10)*10,sat=Math.round(d.sat*10)/10,lum=Math.round(d.brightness*20)/20;
+ const key=hue+':'+sat+':'+lum;
+ if(key===d.lastKey)return;d.lastKey=key;
+ let entry=d.cache.get(key);
  if(!entry){
-  const baseH=[267,310,210,164];
+  const offsets=[-45,-12,27,67];
   const p=Array.from({length:128},(_,i)=>{
    const group=Math.floor(i/32),t=(i%32)/31;
-   const base=hsl(baseH[group]+hue,sat,.53);
-   const hot=hsl(18+hue*.35+35*t,.95,.52+.36*t);
-   const f=Math.pow(clamp((t-.38)/.62),1.4);
+   const base=hsl(hue+offsets[group],sat,Math.min(.72,lum+.07*t));
+   // High energy makes each frequency luminous without forcing every ray orange.
+   const hot=hsl(hue+offsets[group]*.65+24*t,Math.max(.48,sat-.17*t),Math.min(.94,lum+.30+.12*t));
+   const f=Math.pow(t,1.35)*.78;
    return base.map((v,j)=>Math.round(mix(v,hot[j],f)));
   });
-  entry={palette:p,sprites:makeSprites(p)};
-  chroma.cache.set(key,entry);
-  if(chroma.cache.size>8)chroma.cache.delete(chroma.cache.keys().next().value);
+  entry={palette:p,sprites:makeSprites(p)};d.cache.set(key,entry);
+  if(d.cache.size>6)d.cache.delete(d.cache.keys().next().value);
  }
  palette=entry.palette;sprites=entry.sprites;
 }
@@ -323,6 +344,10 @@ function draw(ms){requestAnimationFrame(draw);const t=ms/1000,dt=Math.min(.05,Ma
 g.globalCompositeOperation='source-over';g.fillStyle='#050308';g.fillRect(0,0,W,H);// Near-black space: the light originates at a single compact nucleus.
 const energy=band.reduce((sum,v)=>sum+v*v,0)/BANDS;
 const ignition=vocal;
+const climax=chroma.peak;
+const illumination=clamp(.34*chroma.tension+.85*climax);
+// Keep the original vocal nucleus. Add separate musical illumination only at builds and peaks.
+if(illumination>.008){const radius=R*(.7+1.45*illumination),halo=g.createRadialGradient(cx,cy,0,cx,cy,radius);halo.addColorStop(0,'rgba('+chroma.rgb.join(',')+','+(.15*illumination)+')');halo.addColorStop(.28,'rgba('+chroma.rgb.join(',')+','+(.085*illumination)+')');halo.addColorStop(1,'rgba('+chroma.rgb.join(',')+',0)');g.fillStyle=halo;g.fillRect(cx-radius,cy-radius,2*radius,2*radius)}
 const nucleus=Math.max(1,r*(.012+.48*ignition));
 const bloom=g.createRadialGradient(cx,cy,0,cx,cy,nucleus*5);
 bloom.addColorStop(0,'rgba(255,248,235,'+(.025+.975*ignition)+')');
@@ -360,12 +385,12 @@ projected.sort((a,b)=>a.z-b.z);
 g.globalCompositeOperation='source-over';
 for(const p of projected){
  if(p.ext>1.2){
-  const rgb=palette[p.idx].join(',');
+  const rgb=palette[p.idx].map(v=>Math.round(mix(v,255,.28*climax))).join(',');
   g.globalAlpha=p.alpha*(.80+.20*level);
   const ox=mix(p.xx,cx,clamp(p.ext/(r*.75))*cfg.origin),oy=mix(p.yy,cy,clamp(p.ext/(r*.75))*cfg.origin);
   const line=g.createLinearGradient(ox,oy,p.tx,p.ty);
   line.addColorStop(0,'rgba(255,243,255,'+(.08+.80*vocal)+')');line.addColorStop(.10,'rgba('+rgb+',.98)');line.addColorStop(.68,'rgba('+rgb+',.94)');line.addColorStop(1,'rgba('+rgb+',1)');
-  g.strokeStyle=line;g.beginPath();g.moveTo(ox,oy);g.lineTo(p.tx,p.ty);g.globalCompositeOperation='lighter';g.lineWidth=2.8+p.temperature*2;g.globalAlpha=clamp(p.alpha*.12*cfg.bloom*(.25+.75*vocal));g.stroke();g.lineWidth=.65+.65*p.depth+p.temperature*.35;g.globalAlpha=clamp(p.alpha*cfg.light);g.stroke();g.globalCompositeOperation='source-over';
+  g.strokeStyle=line;g.beginPath();g.moveTo(ox,oy);g.lineTo(p.tx,p.ty);g.globalCompositeOperation='lighter';g.lineWidth=2.8+p.temperature*2;g.globalAlpha=clamp(p.alpha*(.12+.20*climax)*cfg.bloom*(.25+.75*vocal+.35*climax));g.stroke();g.lineWidth=.65+.65*p.depth+p.temperature*.35+.65*climax;g.globalAlpha=clamp(p.alpha*cfg.light*(1+.45*climax));g.stroke();g.globalCompositeOperation='source-over';
  }
  g.globalAlpha=p.alpha;g.drawImage(sprites[p.idx],p.tx-p.size/2,p.ty-p.size/2,p.size,p.size);
 }
