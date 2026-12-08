@@ -36,7 +36,7 @@ const BANDS=64,band=new Float32Array(BANDS),ranges=[];
 // Independent rhythm layer: never alters the existing measured particle response.
 // Causal dance: measured sound only. No projected beat clock, random choreography,
 // scheduled turns, or continuation of an anticipated refrain.
-const rhythm={zoom:1,swayX:0,swayY:0,q:[1,0,0,0],velocity:[0,.075,0],previous:new Float32Array(BANDS),bass:0,mid:0,treble:0,kick:0,texture:0,pulse:0,activity:0,accent:0,flow:0,club:0,step:0,side:1,heading:0,axis:[0,1,0],lastHit:-10,clock:0,intervals:[],regularity:0,turn:0,turnAxis:[0,1,0],onsetPrev:0,phrase:0,baseline:0,gaze:[0,0,0],gazeGoal:[0,0,0],gazeSpeed:[0,0,0],lastLook:-10,lastSpin:-20,spinAngle:0,spinSign:1,spinVector:[0,1,0],spinProgress:0,spinRate:0};
+const rhythm={zoom:1,swayX:0,swayY:0,q:[1,0,0,0],velocity:[0,.075,0],previous:new Float32Array(BANDS),bass:0,mid:0,treble:0,kick:0,texture:0,pulse:0,activity:0,accent:0,flow:0,club:0,step:0,side:1,heading:0,axis:[0,1,0],lastHit:-10,clock:0,intervals:[],regularity:0,turn:0,turnAxis:[0,1,0],onsetPrev:0,phrase:0,baseline:0,gaze:[0,0,0],gazeGoal:[0,0,0],gazeSpeed:[0,0,0],lastLook:-10,lastSpin:-20,spinAngle:0,spinSign:1,spinVector:[0,1,0],spinProgress:0,spinRate:0,driftQ:[1,0,0,0],driftAxis:[0,1,0],driftGoal:[0,1,0],driftVelocity:[0,.075,0]};
 function resetRhythm(){
  const d=rhythm;d.previous.fill(0);d.bass=d.mid=d.treble=d.kick=d.texture=d.pulse=d.activity=d.accent=d.flow=d.club=d.step=d.regularity=d.turn=d.onsetPrev=d.phrase=d.baseline=0;
  d.clock=0;d.lastHit=-10;d.intervals.length=0;d.side=1;d.heading=0;d.gaze=[0,0,0];d.gazeGoal=[0,0,0];d.gazeSpeed=[0,0,0];d.lastLook=-10;d.lastSpin=-20;d.spinAngle=0;d.spinProgress=0;d.spinRate=0;
@@ -88,6 +88,7 @@ function rhythmicMotion(dt){
    const pitch=(bass-mid)/(bass+mid+.03),roll=(treble-bass)/(treble+bass+.03);
    const v=[pitch*2+Math.sin(d.heading),Math.cos(d.heading),roll*1.6+d.side*.35];
    const n=Math.hypot(...v)||1;d.spinVector=v.map(x=>x/n);
+   d.driftGoal=d.spinVector.slice();
   }
  }
  d.onsetPrev=hit;
@@ -135,7 +136,17 @@ function rhythmicMotion(dt){
  function quat(ax,ay,az,angle){const f=Math.sin(angle/2);return [Math.cos(angle/2),ax*f,ay*f,az*f]}
  function mul(a,b){return [a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1],a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]]}
  const [pitch,yaw,roll]=d.gaze;
- const pose=mul(quat(0,0,1,roll),mul(quat(0,1,0,yaw),quat(1,0,0,pitch)));
+ // Restore the original subtle living rotation, independent of expressive gaze.
+ // Major audible movements redirect its axis gradually, without snapping.
+ const driftSpeed=.075*Math.min(1.7,cfg.danceSpin)*(1+.45*club);
+ for(let i=0;i<3;i++)d.driftVelocity[i]=approach(d.driftVelocity[i],d.driftGoal[i]*driftSpeed,.65,dt);
+ const driftMag=Math.hypot(...d.driftVelocity);
+ if(driftMag>1e-8){
+  const axis=d.driftVelocity.map(v=>v/driftMag);
+  d.driftQ=mul(quat(...axis,driftMag*dt),d.driftQ);
+  const norm=Math.hypot(...d.driftQ);d.driftQ=d.driftQ.map(v=>v/norm);
+ }
+ const pose=mul(quat(0,0,1,roll),mul(quat(0,1,0,yaw),mul(quat(1,0,0,pitch),d.driftQ)));
  // Full turns are composed on top of the current gaze, then return to it.
  const [sx,sy,sz]=d.spinVector;
  d.q=d.spinAngle>0?mul(quat(sx,sy,sz,d.spinProgress),pose):pose;
