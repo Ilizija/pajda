@@ -393,9 +393,10 @@ preset.onchange=()=>{if(preset.value==='custom')return;Object.assign(cfg,default
 
 
 const voiceBtn=document.getElementById('voiceBtn'), voiceText=document.getElementById('voiceText'), voicePlay=document.getElementById('voicePlay'), voiceStop=document.getElementById('voiceStop'), voiceChoice=document.getElementById('voiceChoice'), voiceSpeed=document.getElementById('voiceSpeed');
-let voiceBusy=false,voiceEpoch=0,voiceWorker=null,voiceWorkerReady=false,voicePending=null,voiceSource=null;
+let voiceBusy=false,voiceEpoch=0,voiceWorker=null,voiceWorkerReady=false,voicePending=null,voiceSource=null,voiceWarm=null;
+const voiceCache=new Map();let voiceCacheBytes=0;
 voiceSpeed.oninput=()=>document.getElementById('voiceSpeedOut').value=Number(voiceSpeed.value).toFixed(2);
-voiceBtn.onclick=()=>{if(voiceBusy){cancelVoice();return}togglePanel(true);voiceText.scrollIntoView({block:'nearest'});voiceText.focus()};
+voiceBtn.onclick=()=>{if(voiceBusy){cancelVoice();return}togglePanel(true);voiceText.scrollIntoView({block:'nearest'});voiceText.focus();warmVoice()};
 const workerCode=`
 let model;
 self.onmessage=async({data})=>{
@@ -427,6 +428,15 @@ function workerRequest(kind,data,id){
  }
  return new Promise((resolve,reject)=>{voicePending={id,resolve,reject};voiceWorker.postMessage({id,kind,...data})});
 }
+function warmVoice(){
+ if(voiceWorkerReady)return Promise.resolve(true);
+ if(voiceWarm)return voiceWarm;
+ s.textContent='Loading local voice model…';
+ const p=workerRequest('load',{},-1).then(()=>{
+  voiceWorkerReady=true;if(!voiceBusy)s.textContent='Voice model ready';return true;
+ }).catch(e=>{if(!voiceBusy)s.textContent='Voice load: '+(e?.message||e);return false});
+ voiceWarm=p;p.finally(()=>{if(voiceWarm===p)voiceWarm=null});return p;
+}
 function setVoiceBusy(on){voiceBusy=on;voiceBtn.setAttribute('aria-pressed',String(on));voiceBtn.title=on?'Stop voice':'Voice laboratory';voicePlay.disabled=on;b.disabled=on;if(!on)reveal()}
 async function cancelVoice(){if(!voiceBusy)return;++voiceEpoch;closeWorker();try{voiceSource?.stop()}catch{}voiceSource=null;if(voiceBusy){await stop();setVoiceBusy(false);s.textContent='Voice stopped';reveal()}}
 function voiceAnalyser(){
@@ -441,19 +451,35 @@ function playVoicePCM(data,id){
  const source=ctx.createBufferSource();source.buffer=buf;source.connect(an);voiceSource=source;
  return new Promise((resolve,reject)=>{source.onended=()=>{source.disconnect();if(voiceSource===source)voiceSource=null;resolve()};try{source.start()}catch(e){reject(e)}});
 }
-function legacyVoiceChunks(text){const out=[];for(const sentence of text.match(/[^.!?\n]+[.!?]*|[.!?]+/g)||[text]){let p='';for(const word of sentence.trim().split(/\s+/)){if(p.length+word.length>220&&p){out.push(p);p=''}p+=(p?' ':'')+word}if(p)out.push(p)}return out}
 function voiceChunks(text){
  const out=[];let current='';
  const sentences=text.match(/[^.!?\n]+[.!?]*|[.!?]+/g)||[text];
  for(const sentence of sentences){
   for(const word of sentence.trim().split(/\s+/)){
    if(!word)continue;
-   if(current&&current.length+word.length+1>240){out.push(current);current=''}
+   const limit=out.length===0?64:145;
+   if(current&&current.length+word.length+1>limit){out.push(current);current=''}
    current+=(current?' ':'')+word;
   }
+  if(current&&(out.length===0||current.length>=65)){out.push(current);current=''}
  }
  if(current)out.push(current);
  return out;
+}
+async function synthVoiceChunk(text,opts,id){
+ const key=JSON.stringify([opts.voice,opts.speed,text]);
+ if(voiceCache.has(key)){
+  const data=voiceCache.get(key);voiceCache.delete(key);voiceCache.set(key,data);return data;
+ }
+ const data=await workerRequest('speak',{text,...opts},id);
+ if(id!==voiceEpoch)throw Error('Voice stopped');
+ if(!data.samples?.length||!Number.isFinite(data.rate)||data.rate<=0)throw Error('Invalid voice audio');
+ const bytes=data.samples.byteLength;
+ while(voiceCache.size&&voiceCacheBytes+bytes>24*1024*1024){
+  const first=voiceCache.keys().next().value;voiceCacheBytes-=voiceCache.get(first).samples.byteLength;voiceCache.delete(first);
+ }
+ if(bytes<=24*1024*1024){voiceCache.set(key,data);voiceCacheBytes+=bytes}
+ return data;
 }
 function joinVoicePCM(parts){
  if(!parts.length)throw new Error('No speech generated');
@@ -474,26 +500,38 @@ async function speakVoice(){
   keepAwake();ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();
   if(id!==voiceEpoch)return;
   s.textContent=voiceWorkerReady?'Preparing voice':'Loading local voice model…';reveal();
-  if(!voiceWorkerReady){await workerRequest('load',{},id);if(id!==voiceEpoch)return;voiceWorkerReady=true}
-  const chunks=voiceChunks(text),opts={voice:voiceChoice.value,speed:Number(voiceSpeed.value)};
-  const parts=[];
-  for(let i=0;i<chunks.length;i++){
-   s.textContent='Preparing speech · '+(i+1)+'/'+chunks.length;
-   const data=await workerRequest('speak',{text:chunks[i],...opts},id);
-   if(id!==voiceEpoch)return;
-   parts.push(data);
-  }
-  const audio=joinVoicePCM(parts);
+  const started=performance.now();
+  if(!voiceWorkerReady){const ok=await warmVoice();if(id!==voiceEpoch)return;if(!ok)throw Error('Local model could not load')}
   if(id!==voiceEpoch)return;
-  await ctx.resume();if(id!==voiceEpoch)return;
-  voiceAnalyser();togglePanel(false);
-  const seconds=Math.round(audio.samples.length/audio.rate);
-  do{
-   s.textContent='Speaking · '+seconds+' seconds';
-   await playVoicePCM(audio,id);
+  const chunks=voiceChunks(text),opts={voice:voiceChoice.value,speed:Number(voiceSpeed.value)};
+  const parts=[];let firstDelay=0;
+  const prepare=i=>synthVoiceChunk(chunks[i],opts,id).then(data=>({data}),error=>({error}));
+  s.textContent='Preparing first phrase…';
+  let pending=prepare(0);
+  for(let i=0;i<chunks.length;i++){
+   const result=await pending;
    if(id!==voiceEpoch)return;
-  }while(document.getElementById('voiceRepeat').checked);
-  await stop();s.textContent='Finished · '+seconds+' seconds · tap waveform to speak again';reveal();
+   if(result.error)throw result.error;
+   const data=result.data;parts.push(data);
+   if(!active){
+    await ctx.resume();if(id!==voiceEpoch)return;
+    voiceAnalyser();togglePanel(false);firstDelay=(performance.now()-started)/1000;
+   }
+   // Synthesize one phrase ahead while the current phrase plays.
+   pending=i+1<chunks.length?prepare(i+1):null;
+   s.textContent='Speaking · '+(i+1)+'/'+chunks.length+' · start '+firstDelay.toFixed(1)+'s';
+   await playVoicePCM(data,id);
+   if(id!==voiceEpoch)return;
+   if(pending)s.textContent='Preparing next phrase…';
+  }
+  if(document.getElementById('voiceRepeat').checked){
+   const audio=joinVoicePCM(parts);
+   while(document.getElementById('voiceRepeat').checked&&id===voiceEpoch){
+    s.textContent='Repeating · locally cached audio';await playVoicePCM(audio,id);
+   }
+  }
+  if(id!==voiceEpoch)return;
+  await stop();s.textContent='Finished · first voice '+firstDelay.toFixed(1)+'s';reveal();
  }catch(e){if(id===voiceEpoch){closeWorker();await stop();s.textContent='Voice unavailable: '+(e?.message||e);reveal()}}
  finally{if(id===voiceEpoch)setVoiceBusy(false)}
 }
