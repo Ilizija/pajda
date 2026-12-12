@@ -428,7 +428,7 @@ function workerRequest(kind,data,id){
  return new Promise((resolve,reject)=>{voicePending={id,resolve,reject};voiceWorker.postMessage({id,kind,...data})});
 }
 function setVoiceBusy(on){voiceBusy=on;voiceBtn.setAttribute('aria-pressed',String(on));voiceBtn.title=on?'Stop voice':'Voice laboratory';voicePlay.disabled=on;b.disabled=on}
-async function cancelVoice(){++voiceEpoch;closeWorker();try{voiceSource?.stop()}catch{}voiceSource=null;if(voiceBusy){await stop();setVoiceBusy(false);s.textContent='Voice stopped';reveal()}}
+async function cancelVoice(){if(!voiceBusy)return;++voiceEpoch;closeWorker();try{voiceSource?.stop()}catch{}voiceSource=null;if(voiceBusy){await stop();setVoiceBusy(false);s.textContent='Voice stopped';reveal()}}
 function voiceAnalyser(){
  an=ctx.createAnalyser();an.fftSize=4096;an.smoothingTimeConstant=0;an.minDecibels=-100;an.maxDecibels=-10;
  an.connect(ctx.destination);wave=new Float32Array(an.fftSize);freq=new Float32Array(an.frequencyBinCount);ranges.length=0;
@@ -441,7 +441,7 @@ function playVoicePCM(data,id){
  const source=ctx.createBufferSource();source.buffer=buf;source.connect(an);voiceSource=source;
  return new Promise((resolve,reject)=>{source.onended=()=>{source.disconnect();if(voiceSource===source)voiceSource=null;resolve()};try{source.start()}catch(e){reject(e)}});
 }
-function voiceChunks(text){const out=[];for(const sentence of text.match(/[^.!?\\n]+[.!?]*|[.!?]+/g)||[text]){let p='';for(const word of sentence.trim().split(/\\s+/)){if(p.length+word.length>220&&p){out.push(p);p=''}p+=(p?' ':'')+word}if(p)out.push(p)}return out}
+function voiceChunks(text){const out=[];for(const sentence of text.match(/[^.!?\n]+[.!?]*|[.!?]+/g)||[text]){let p='';for(const word of sentence.trim().split(/\s+/)){if(p.length+word.length>220&&p){out.push(p);p=''}p+=(p?' ':'')+word}if(p)out.push(p)}return out}
 async function speakVoice(){
  const text=voiceText.value.trim();if(!text||voiceBusy)return;
  const id=++voiceEpoch;setVoiceBusy(true);
