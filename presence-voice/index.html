@@ -565,6 +565,9 @@ function voiceAnalyser(){
  floor=.0015;band.fill(0);resetRhythm();active=true;document.getElementById('signalRail').classList.add('live');keepAwake()
 }
 let sanoEngine=null;
+const sanoWarm=new Map();
+function getSanoEngine(){if(!sanoEngine)sanoEngine=import('https://cdn.jsdelivr.net/npm/sanotts-web@0.3.0/dist/index.js').then(m=>m.SanoTTS.load()).catch(e=>{sanoEngine=null;sanoWarm.clear();throw e});return sanoEngine}
+function warmSano(choice){if(!sanoWarm.has(choice)){const promise=getSanoEngine().then(async engine=>{await engine.loadVoice(choice.slice(5));return engine}).catch(e=>{sanoWarm.delete(choice);throw e});sanoWarm.set(choice,promise)}return sanoWarm.get(choice)}
 // Waveform-similarity overlap-add: change duration without resampling pitch.
 function nanoTempo(input,rate,speed){
  if(Math.abs(speed-1)<.005||input.length<rate*.08)return input;
@@ -635,8 +638,7 @@ function nanoExpression(input,rate,text,strength,index,hasNext){
 }
 async function sanoVoice(text,params,id,choice){
  const t=performance.now();
- if(!sanoEngine)sanoEngine=import('https://cdn.jsdelivr.net/npm/sanotts-web@0.3.0/dist/index.js').then(m=>m.SanoTTS.load()).catch(e=>{sanoEngine=null;throw e});
- const engine=await sanoEngine;if(id!==voiceEpoch)throw Error('Voice stopped');
+ const engine=await warmSano(choice);if(id!==voiceEpoch)throw Error('Voice stopped');
  const chunks=text.match(/[^.!?]+[.!?]*|[.!?]+/g)||[text],audio=[],sentenceSpans=[];let rate=0,n=0;
  for(let ci=0;ci<chunks.length;ci++){
   const chunk=chunks[ci];
@@ -848,6 +850,8 @@ document.getElementById('auditionVoice').onclick=()=>{if(voiceBusy)return;loaded
 document.getElementById('titlePreview').onclick=()=>{if(voiceBusy)return;formEl('Preset').value='pajdaTitle';formEl('Preset').onchange();loadedSignal=null;voiceText.value="The Responsibility of Light.\n\nThe things we cannot unsee.\n\nA signal from ILIZIJA.\n\nReduce noise. Reveal signal.";stagedShow=null;speakVoice(false)};
 const pronPajda=document.getElementById('pronPajda'),pronIlizija=document.getElementById('pronIlizija');
 const publicListener=Boolean(new URLSearchParams(location.search).get('signal'));
+// Keep the versioned public model assets in a bounded, dedicated browser cache.
+if(publicListener&&'caches' in window){const nativeFetch=window.fetch.bind(window);const assetCache='ilizija-heart-assets-v1';window.fetch=async(input,init)=>{const url=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);const method=(init?.method||(input instanceof Request?input.method:'GET')).toUpperCase();const trusted=(url.hostname==='huggingface.co'&&/^\/ampixa\/sanoTTS\/resolve\//i.test(url.pathname))||(url.hostname==='ampixa.github.io'&&/^\/sanoTTS\//i.test(url.pathname));const model=trusted&&/\/(heart|heartnano)\//i.test(url.pathname)&&/\.(json|bin|h|npz)$/i.test(url.pathname);if(method!=='GET'||!model)return nativeFetch(input,init);let cache;try{cache=await caches.open(assetCache);const cached=await cache.match(url.href);if(cached)return cached}catch{}const response=await nativeFetch(input,init);if(cache&&response.ok&&response.type!=='opaque'){try{await cache.put(url.href,response.clone())}catch{}}return response}}
 if(!publicListener){for(const el of [pronPajda,pronIlizija]){try{el.value=localStorage.getItem('ilizija.pron.'+el.id)||el.value}catch{}el.onchange=()=>{try{localStorage.setItem('ilizija.pron.'+el.id,el.value.trim())}catch{}stagedShow=null}}}
 document.getElementById('pronTest').onclick=()=>{if(voiceBusy)return;loadedSignal=null;voiceText.value='I am PAJDA. This is ILIZIJA. Together, PAJDA and ILIZIJA reveal the signal.';stagedShow=null;speakVoice(false)};
 voicePlay.onclick=()=>speakVoice(false);voiceStop.onclick=cancelVoice;
@@ -885,6 +889,8 @@ if(listenerSlug&&/^[a-z0-9-]+$/.test(listenerSlug)){
  play.onclick=()=>{if(listenerSession)return listenerSession.toggle();if(voiceBusy)return cancelVoice();listenerProgress(null);speakVoice(false)};
  document.getElementById('listenerSeek').oninput=e=>listenerSession?.seek(Number(e.target.value));
 
+ // Fetch weights and article concurrently, before the reader presses play.
+ warmSano(engineChoice.value).catch(()=>{});
  signalUrl.value='https://ilizija.com/blog/'+listenerSlug;
  Promise.resolve(signalLoad.onclick()).then(()=>{
  if(!loadedSignal){status.textContent=s.textContent||'Unable to load Signal';return}
