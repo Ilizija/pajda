@@ -591,31 +591,47 @@ function nanoTempo(input,rate,speed){
 // Lightweight sentence prosody. No additional model or inference calls.
 function nanoExpression(input,rate,text,strength,index,hasNext){
  const e=Math.max(0,Math.min(1,strength/100));if(!e||!input.length)return input;
- const question=/\?\s*$/.test(text),excited=/!\s*$/.test(text);
- const reflective=/^(perhaps|imagine|consider|remember|yet|but|what matters|the truth)\b/i.test(text.trim());
- const short=text.trim().split(/\s+/).length<=5;
- let peak=0;for(const v of input)peak=Math.max(peak,Math.abs(v));
- if(peak<.001)return input;
- const threshold=peak*.018;let first=0,last=input.length-1;
+ const clean=text.trim(),question=/\?["')]*$/.test(clean),excited=/!["')]*$/.test(clean);
+ const wh=/^(who|what|when|where|why|how|which)\b/i.test(clean);
+ const reflective=/^(perhaps|imagine|consider|remember|yet|but|however|what matters|the truth|in fact|instead|and yet)\b/i.test(clean);
+ const count=clean.split(/\s+/).length,short=count<=5;
+ let peak=0;for(const v of input)peak=Math.max(peak,Math.abs(v));if(peak<.001)return input;
+ const threshold=peak*.012;let first=0,last=input.length-1;
  while(first<last&&Math.abs(input[first])<threshold)first++;
  while(last>first&&Math.abs(input[last])<threshold)last--;
- first=Math.max(0,first-Math.round(rate*.035));last=Math.min(input.length-1,last+Math.round(rate*.055));
+ first=Math.max(0,first-Math.round(rate*.045));last=Math.min(input.length-1,last+Math.round(rate*.075));
  const dry=input.subarray(first,last+1),length=dry.length;
- const out=new Float32Array(Math.ceil(length*1.10)+2);
- let p=0,written=0;
+ // Keep the native voice contour and gently shape phrase arcs around it.
+ const out=new Float32Array(Math.ceil(length*1.22)+2);let p=0,written=0;
+ const arc=Math.min(3,Math.max(1,Math.round(count/9)));
  for(let i=0;i<out.length&&p<length;i++){
-  const u=Math.min(1,p/Math.max(1,length-1)),tail=Math.max(0,(u-.62)/.38);
-  const contour=(question?.065*tail:excited?.035*Math.sin(Math.PI*u)-.025*tail:-.045*tail)+.018*Math.sin(2*Math.PI*u);
+  const u=Math.min(1,p/Math.max(1,length-1)),tail=Math.max(0,(u-.67)/.33),head=Math.max(0,1-u/.2);
+  const rise=question&&!wh?.12:question?-.045:-.085;
+  const contour=.025*head+.032*Math.sin(Math.PI*u)+.018*Math.sin(2*Math.PI*u*arc)+rise*tail+(excited?.025:0);
   const j=Math.floor(p),f=p-j,x=(dry[j]||0)*(1-f)+(dry[j+1]||0)*f;
-  const dynamics=1+e*((excited?.12:short?.07:.025)*Math.sin(Math.PI*u)-.09*tail);
-  out[i]=x*dynamics;written=i+1;p+=1+e*contour;
+  const dynamics=1+e*((excited?.14:.07)*Math.sin(Math.PI*u)+.035*Math.sin(2*Math.PI*u*arc)-.11*tail);
+  out[i]=x*dynamics;written=i+1;p+=Math.max(.8,1+e*contour);
  }
- const used=Math.max(1,written);
- const speed=1+e*(excited?.12:reflective?-.12:short?-.06:.045*Math.sin(index*1.7));
- const paced=nanoTempo(out.subarray(0,used),rate,speed);
- const fade=Math.min(Math.round(rate*.012),Math.floor(paced.length/2));for(let i=0;i<fade;i++){paced[i]*=i/fade;paced[paced.length-1-i]*=i/fade}
- const pause=hasNext?Math.round(rate*e*(question?.24:reflective?.20:short?.19:excited?.12:.09)):0;
- const joined=new Float32Array(paced.length+pause);joined.set(paced);return joined;
+ const speed=1+e*(excited?.055:reflective?-.09:short?-.10:count>22?.035:0);
+ const paced=nanoTempo(out.subarray(0,Math.max(1,written)),rate,speed);
+ // Insert only small extensions at existing low-energy gaps near clause punctuation.
+ const breaks=[...clean.matchAll(/[,;:](?=\s)/g)].map(m=>({u:(m.index+1)/clean.length,pause:m[0]===','?.065:.13}));
+ const frame=Math.max(1,Math.round(rate*.012)),energy=new Float32Array(Math.ceil(paced.length/frame));let peakRms=0;
+ for(let k=0;k<energy.length;k++){let sum=0,a=k*frame,b=Math.min(paced.length,a+frame);for(let j=a;j<b;j++)sum+=paced[j]*paced[j];energy[k]=Math.sqrt(sum/Math.max(1,b-a));peakRms=Math.max(peakRms,energy[k])}
+ const inserts=[];let prev=0;
+ for(const br of breaks){
+  const expected=Math.round(br.u*paced.length/frame),radius=Math.min(10,Math.round(energy.length*.06));let best=-1,score=Infinity;
+  for(let k=Math.max(2,expected-radius,prev+5);k<=Math.min(energy.length-3,expected+radius);k++){
+   const v=Math.max(energy[k-1],energy[k],energy[k+1]);if(v>peakRms*.09)continue;
+   const cost=v/Math.max(.001,peakRms)+.018*Math.abs(k-expected);if(cost<score){score=cost;best=k}
+  }
+  if(best>=0){inserts.push({at:best*frame,n:Math.round(rate*e*br.pause)});prev=best}
+ }
+ const fade=Math.min(Math.round(rate*.009),Math.floor(paced.length/2));for(let i=0;i<fade;i++){paced[i]*=i/fade;paced[paced.length-1-i]*=i/fade}
+ const pause=hasNext?Math.round(rate*(.12+e*(question?.21:reflective?.16:short?.15:excited?.11:.12))):0;
+ const joined=new Float32Array(paced.length+pause+inserts.reduce((s,v)=>s+v.n,0));let src=0,dst=0;
+ for(const v of inserts){joined.set(paced.subarray(src,v.at),dst);dst+=v.at-src+v.n;src=v.at}
+ joined.set(paced.subarray(src),dst);return joined;
 }
 async function sanoVoice(text,params,id,choice){
  const t=performance.now();
@@ -639,7 +655,7 @@ async function sanoVoice(text,params,id,choice){
     }else if(value.length>1){const mid=Math.floor(value.length/2);left=value.slice(0,mid);right=value.slice(mid)}else throw error;
     const first=await synth(left),second=await synth(right);
     if(first.sampleRate!==second.sampleRate)throw Error('Sample rate changed');
-    const gap=Math.round(first.sampleRate*.035),samples=new Float32Array(first.samples.length+gap+second.samples.length);
+    const gap=Math.round(first.sampleRate*(/[,;:]$/.test(left)?.13:.055)),samples=new Float32Array(first.samples.length+gap+second.samples.length);
     samples.set(first.samples);samples.set(second.samples,first.samples.length+gap);
     return {samples,sampleRate:first.sampleRate};
    }
@@ -744,9 +760,9 @@ function performanceParts(text,choice){
  if(!publicListener||!loadedSignal)return [{text,choice:'sano-heartnano'}];
  if(!signalNarrator)signalNarrator=Math.random()<.5?'pajdaOriginal':'pajda';
  const punct=t=>/[.!?]["')]*$/.test(t.trim())?t.trim():t.trim()+'.';
- const parts=[{text:punct(loadedSignal.title),choice:'sano-heartnano',voice:'pajdaDigital',role:'title',gap:.85}];
- if(loadedSignal.sub?.trim())parts.push({text:punct(loadedSignal.sub),choice:'sano-heartnano',voice:signalNarrator,role:'subtitle',gap:.7});
- for(const paragraph of loadedSignal.body.split(/\n\s*\n/).filter(p=>p.trim()))parts.push({text:punct(paragraph),choice:'sano-heartnano',voice:signalNarrator,role:'body',gap:.38});
+ const parts=[{text:punct(loadedSignal.title),choice:'sano-heartnano',voice:'pajdaDigital',role:'title',gap:.95}];
+ if(loadedSignal.sub?.trim())parts.push({text:punct(loadedSignal.sub),choice:'sano-heartnano',voice:signalNarrator,role:'subtitle',gap:.75});
+ for(const paragraph of loadedSignal.body.split(/\n\s*\n/).filter(p=>p.trim()))parts.push({text:punct(paragraph),choice:'sano-heartnano',voice:signalNarrator,role:'body',gap:.52});
  if(loadedSignal.author)parts.push({text:'By '+punct(loadedSignal.author),choice:'sano-heartnano',voice:signalNarrator,role:'credit',gap:0});
  return parts;
 }
@@ -786,7 +802,7 @@ async function speakVoice(prepareOnly=false){
   const render=async part=>{
    const spoken=part.text.replace(/\bPAJDA\b/gi,()=>pronPajda.value.trim()||'Pieda').replace(/\bILIZIJA\b/gi,()=>pronIlizija.value.trim()||'Illizeeya').replace(/\bTatjana\b/gi,'Tahtyahnah').replace(/\bMilenko\b/gi,'Meelenkoh').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[—–]/g,', ').replace(/…/g,'...').replace(/[^\x20-\x7e\n\r\t]/g,' ');
    if(part.choice==='formant'){const data=await generateVoice(spoken,params);if(spoken!==part.text)data.events=[];return data}
-   return await sanoVoice(spoken,part.voice?{...formDefaults,...designs[part.voice]}:params,id,'sano-heartnano');
+   return await sanoVoice(spoken,part.voice?{...formDefaults,...designs[part.voice],Expression:part.role==='title'?38:part.role==='credit'?35:65}:params,id,'sano-heartnano');
    try{return await neuralVoice(spoken,params,id,part.choice)}
    catch(e){
     if(id!==voiceEpoch)throw e;
