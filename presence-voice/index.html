@@ -638,7 +638,7 @@ async function sanoVoice(text,params,id,choice){
    }
   };
   const result=await synth(chunk.trim());
-  if(publicListener)listenerProgress((ci+1)/chunks.length*.94);
+  if(publicListener)listenerProgress((listenerPartIndex+(ci+1)/chunks.length)/Math.max(1,listenerPartCount)*.94);
   if(id!==voiceEpoch)throw Error('Voice stopped');
   if(!result.samples?.length||!result.sampleRate)throw Error('Empty Sano output');
   if(rate&&rate!==result.sampleRate)throw Error('Sample rate changed');
@@ -732,7 +732,33 @@ signalLoad.onclick=async()=>{
  }catch(e){loadedSignal=null;s.textContent='Signal: '+e.message}finally{signalLoad.disabled=false}
 };
 voiceText.addEventListener('input',()=>{loadedSignal=null;demoSelected=false;stagedShow=null});
-function performanceParts(text,choice){return [{text,choice:'sano-heartnano'}];}
+let signalNarrator=null,listenerPartIndex=0,listenerPartCount=1;
+function performanceParts(text,choice){
+ if(!publicListener||!loadedSignal)return [{text,choice:'sano-heartnano'}];
+ if(!signalNarrator)signalNarrator=Math.random()<.5?'pajdaOriginal':'pajda';
+ const punct=t=>/[.!?]["')]*$/.test(t.trim())?t.trim():t.trim()+'.';
+ const parts=[{text:punct(loadedSignal.title),choice:'sano-heartnano',voice:'pajdaDigital',gap:.85}];
+ if(loadedSignal.sub?.trim())parts.push({text:punct(loadedSignal.sub),choice:'sano-heartnano',voice:signalNarrator,gap:.7});
+ for(const paragraph of loadedSignal.body.split(/\n\s*\n/).filter(p=>p.trim()))parts.push({text:punct(paragraph),choice:'sano-heartnano',voice:signalNarrator,gap:.38});
+ if(loadedSignal.author)parts.push({text:'By '+punct(loadedSignal.author),choice:'sano-heartnano',voice:signalNarrator,gap:0});
+ return parts;
+}
+function joinSignalPerformance(prepared,context){
+ const rate=prepared[0].data.rate;let n=0,text='',spans=[];
+ for(let i=0;i<prepared.length;i++){
+  const {part,data}=prepared[i];if(data.rate!==rate)throw Error('Sample rate changed');
+  const base=n/rate;
+  for(const span of data.sentenceSpans||[])spans.push({...span,start:span.start+base,end:span.end+base});
+  text+=(i?'\n\n':'')+part.text;
+  n+=data.samples.length+(i<prepared.length-1?Math.round(rate*(part.gap||0)):0);
+ }
+ const samples=new Float32Array(n);let offset=0;
+ for(let i=0;i<prepared.length;i++){
+  const {part,data}=prepared[i];samples.set(data.samples,offset);offset+=data.samples.length+(i<prepared.length-1?Math.round(rate*(part.gap||0)):0);
+ }
+ const buf=context.createBuffer(1,n,rate);buf.copyToChannel(samples,0);
+ return {part:{text},data:{samples,rate,sentenceSpans:spans,events:[],variant:'Signal performance'},buf};
+}
 function legacyPerformanceParts(text,choice){
  const mode=signalMode.value;if(demoSelected&&mode==='trio')return demoParts;if(mode==='solo')return [{text,choice}];
  const parts=[];let body=text;
@@ -753,7 +779,7 @@ async function speakVoice(prepareOnly=false){
   const render=async part=>{
    const spoken=part.text.replace(/\bPAJDA\b/gi,()=>pronPajda.value.trim()||'Pieda').replace(/\bILIZIJA\b/gi,()=>pronIlizija.value.trim()||'Illizeeya').replace(/\bTatjana\b/gi,'Tahtyahnah').replace(/\bMilenko\b/gi,'Meelenkoh').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[—–]/g,', ').replace(/…/g,'...').replace(/[^\x20-\x7e\n\r\t]/g,' ');
    if(part.choice==='formant'){const data=await generateVoice(spoken,params);if(spoken!==part.text)data.events=[];return data}
-   return await sanoVoice(spoken,params,id,'sano-heartnano');
+   return await sanoVoice(spoken,part.voice?{...formDefaults,...designs[part.voice]}:params,id,'sano-heartnano');
    try{return await neuralVoice(spoken,params,id,part.choice)}
    catch(e){
     if(id!==voiceEpoch)throw e;
@@ -764,17 +790,17 @@ async function speakVoice(prepareOnly=false){
    }
   };
   if(!stagedShow||stagedShow.key!==showKey){
-   const prepared=[];let bytes=0;
+   const prepared=[];let bytes=0;listenerPartCount=parts.length;
    for(let i=0;i<parts.length;i++){
     if(id!==voiceEpoch)return;
     s.textContent='Preparing performance · '+(i+1)+'/'+parts.length+' · '+parts[i].choice;
-    const data=await render(parts[i]);if(id!==voiceEpoch)return;
+    listenerPartIndex=i;const data=await render(parts[i]);if(id!==voiceEpoch)return;
     if(!data.samples?.length)throw Error('Empty speech');
     bytes+=data.samples.byteLength;if(bytes>160*1024*1024)throw Error('Performance too long for local memory');
     const buf=ctx.createBuffer(1,data.samples.length,data.rate);buf.copyToChannel(data.samples,0);
     prepared.push({part:parts[i],data,buf});
    }
-   stagedShow={key:showKey,prepared};
+   stagedShow={key:showKey,prepared:publicListener&&loadedSignal?[joinSignalPerformance(prepared,ctx)]:prepared};
   }
   if(prepareOnly===true){await stop();s.textContent='Performance ready · '+parts.length+' passages · press Play';return}
   await ctx.resume();if(id!==voiceEpoch)return;voiceAnalyser();togglePanel(false);
