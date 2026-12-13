@@ -518,7 +518,16 @@ function startCaptions(text,data,start){
  else for(let k=1;k<anchors.length;k++){const a=anchors[k-1],b=anchors[k];for(let i=a.i+1;i<b.i;i++){const left=Math.max(0,a.i);words[i].time=a.t+(b.t-a.t)*(i-left)/Math.max(1,b.i-left)}}
  alignCaptionWords(words,data.sentenceSpans||[],text,data.samples,data.rate);
  const groups=[];let begin=0;
- for(let i=0;i<words.length;i++){if(i-begin>=7||(i>begin&&/[.!?]$/.test(words[i-1].text))){groups.push({begin,end:i});begin=i}}
+ const listener=document.body.classList.contains('signal-listener');
+ const maxWords=listener?(innerWidth<480?19:30):7;
+ const maxChars=listener?(innerWidth<480?112:185):Infinity;
+ let chars=0;
+ for(let i=0;i<words.length;i++){
+  const count=i-begin, sentenceEnd=i>begin&&/[.!?]["')]*$/.test(words[i-1].text);
+  const nextChars=chars+words[i].text.length+1;
+  if(count>=maxWords||(count>0&&nextChars>maxChars)||(sentenceEnd&&(!listener||count>=Math.floor(maxWords*.55)))){groups.push({begin,end:i});begin=i;chars=0}
+  chars+=words[i].text.length+1;
+ }
  if(begin<words.length)groups.push({begin,end:words.length});
  let shown=-1,previous=-1,nodes=[];
  function tick(){
