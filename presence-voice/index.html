@@ -399,9 +399,9 @@ const engineChoice=document.getElementById('voiceEngine');
 const neuralVoices={ether:'en_US-amy-low',prism:'en_US-lessac-low',origin:'en_US-ryan-low'};
 let piperModule=null;
 const neuralCache=new Map();
-function engineUI(){const classic=engineChoice.value==='formant';const nano=engineChoice.value.startsWith('sano-');for(const k of ['Pitch','Range','Character','Preset'])document.getElementById('form'+k).closest('label').style.display=(classic||(nano&&['Pitch','Preset'].includes(k)))?'flex':'none';document.getElementById('engineNote').textContent=classic?'Classic formant · local word timestamps':nano?'Nano · rate, pitch and lightweight audio effects · pitch also changes playback speed':'Local neural synthesis · first-use download · estimated subtitle timing'}
+function engineUI(){const classic=engineChoice.value==='formant';const nano=engineChoice.value.startsWith('sano-');for(const k of ['Pitch','Range','Character','Preset'])document.getElementById('form'+k).closest('label').style.display=(classic||(nano&&['Pitch','Preset'].includes(k)))?'flex':'none';document.getElementById('engineNote').textContent=classic?'Classic formant · local word timestamps':nano?'Nano · full-range voice effects · Reset for clean comparison · pitch also changes speed':'Local neural synthesis · first-use download · estimated subtitle timing'}
 engineChoice.onchange=()=>{engineUI();try{localStorage.setItem('ilizija.engine.nano.v2',engineChoice.value)}catch{}};
-const formDefaults={Rate:150,Pitch:43,Range:24,Machine:12,Depth:15,Air:8,Metal:12,Double:5,Digital:0,Space:5,Clarity:35},formKeys=Object.keys(formDefaults),formEl=k=>document.getElementById('form'+k);
+const formDefaults={Rate:150,Pitch:43,Range:24,Machine:0,Depth:0,Air:0,Metal:0,Double:0,Digital:0,Space:0,Clarity:0},formKeys=Object.keys(formDefaults),formEl=k=>document.getElementById('form'+k);
 try{const v=localStorage.getItem('ilizija.engine.nano.v2');if([...engineChoice.options].some(o=>o.value===v))engineChoice.value=v}catch{}
 engineUI();
 function formValues(){return {...Object.fromEntries(formKeys.map(k=>[k,Number(formEl(k).value)])),Character:formEl('Character').value}}
@@ -526,17 +526,25 @@ async function sanoVoice(text,params,id,choice){
  }
  const input=new Float32Array(n);let offset=0;for(const a of audio){input.set(a,offset);offset+=a.length}
  const ratio=Math.pow(2,(params.Pitch-43)/60),samples=new Float32Array(Math.max(1,Math.floor(n/ratio)));
- const depth=params.Depth/100,air=params.Air/100,clarity=params.Clarity/100,machine=params.Machine/100,metal=params.Metal/100,du=params.Double/100,space=params.Space/100,digital=params.Digital/100,delay=Math.round(rate*.018),echo=Math.round(rate*.075),step=1+Math.round(digital*4),levels=Math.round(512*Math.pow(2,-digital*5));
- let low=0,prev=0,held=0,phase=0;const inc=2*Math.PI*95/rate,inc2=2*Math.PI*145/rate;let phase2=0;
+ const depth=params.Depth/100,air=params.Air/100,clarity=params.Clarity/100,machine=params.Machine/100,metal=params.Metal/100,du=params.Double/100,space=params.Space/100,digital=params.Digital/100;
+ const delay=Math.round(rate*.032),echo=Math.round(rate*.14),step=1+Math.round(digital*9),levels=Math.max(4,Math.round(512*Math.pow(2,-digital*7)));
+ const bassA=1-Math.exp(-2*Math.PI*350/rate),airA=1-Math.exp(-2*Math.PI*3200/rate),midA=1-Math.exp(-2*Math.PI*1100/rate);
+ let low=0,mid=0,high=0,held=0,peak=0;const ring=new Float32Array(samples.length);
  for(let i=0;i<samples.length;i++){
   const p=i*ratio,j=Math.floor(p),f=p-j,x=(input[j]||0)*(1-f)+(input[j+1]||0)*f;
-  low+=.055*(x-low);let y=x+low*.6*depth+(x-prev)*(.3*air+.45*clarity);prev=x;
-  y=y*(1-.23*machine)+y*Math.sin(phase)*.23*machine;phase=(phase+inc)%(2*Math.PI);
-  y=y*(1-.16*metal)+y*Math.sin(phase2)*.16*metal;phase2=(phase2+inc2)%(2*Math.PI);
-  if(i>=delay)y+=samples[i-delay]*.22*du;if(i>=echo)y+=samples[i-echo]*.18*space;
-  if(digital){if(i%step===0)held=Math.round(y*levels)/levels;y=held}
-  samples[i]=Math.max(-1,Math.min(1,y/(1+.4*depth+.22*du+.18*space)));
+  low+=bassA*(x-low);mid+=midA*(x-mid);high+=airA*(x-high);
+  let y=x*(1-.55*depth)+low*3.5*depth+(x-high)*4*air+(high-mid)*2.8*clarity;
+  const t=i/rate,robot=Math.sin(2*Math.PI*85*t),metallic=Math.sin(2*Math.PI*220*t);
+  y=y*(1-machine)+y*robot*machine*1.8;
+  y=y*(1-.8*metal)+y*metallic*metal*1.6;
+  if(digital>0){if(i%step===0)held=Math.round(Math.max(-1,Math.min(1,y))*levels)/levels;y=y*(1-digital)+held*digital}
+  ring[i]=y;
+  if(i>=delay)y+=ring[i-delay]*.85*du;
+  if(i>=echo)y+=samples[i-echo]*.58*space;
+  if(i>=echo*2)y+=ring[i-echo*2]*.32*space;
+  samples[i]=y;peak=Math.max(peak,Math.abs(y));
  }
+ const gain=Math.min(1.5,.94/Math.max(.01,peak));for(let i=0;i<samples.length;i++)samples[i]*=gain;
  const elapsed=(performance.now()-t)/1000;
  return {samples,rate,variant:choice+' · '+elapsed.toFixed(2)+'s · '+(samples.length/rate/Math.max(.001,elapsed)).toFixed(1)+'x realtime',events:[]};
 }
