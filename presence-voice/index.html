@@ -610,7 +610,25 @@ async function sanoVoice(text,params,id,choice){
   const chunk=chunks[ci];
   if(id!==voiceEpoch)throw Error('Voice stopped');
   if(!chunk.trim())continue;
-  const result=await engine.synthesize(chunk.trim(),{voice:choice.slice(5),lengthScale:1,maxSeconds:60});
+  const synth=async value=>{
+   if(id!==voiceEpoch)throw Error('Voice stopped');
+   try{return await engine.synthesize(value,{voice:choice.slice(5),lengthScale:1,maxSeconds:60})}
+   catch(error){
+    if(!/phoneme sequence|maximum is 207|too many phonemes/i.test(String(error?.message||error)))throw error;
+    const words=value.trim().split(/\s+/);
+    let left,right;
+    if(words.length>1){const mid=Math.floor(words.length/2);let cut=mid;
+     for(let i=mid;i>=Math.max(1,mid-5);i--){if(/[,;:]$/.test(words[i-1])){cut=i;break}}
+     left=words.slice(0,cut).join(' ');right=words.slice(cut).join(' ');
+    }else if(value.length>1){const mid=Math.floor(value.length/2);left=value.slice(0,mid);right=value.slice(mid)}else throw error;
+    const first=await synth(left),second=await synth(right);
+    if(first.sampleRate!==second.sampleRate)throw Error('Sample rate changed');
+    const gap=Math.round(first.sampleRate*.035),samples=new Float32Array(first.samples.length+gap+second.samples.length);
+    samples.set(first.samples);samples.set(second.samples,first.samples.length+gap);
+    return {samples,sampleRate:first.sampleRate};
+   }
+  };
+  const result=await synth(chunk.trim());
   if(id!==voiceEpoch)throw Error('Voice stopped');
   if(!result.samples?.length||!result.sampleRate)throw Error('Empty Sano output');
   if(rate&&rate!==result.sampleRate)throw Error('Sample rate changed');
