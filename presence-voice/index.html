@@ -393,7 +393,7 @@ preset.onchange=()=>{if(preset.value==='custom')return;Object.assign(cfg,default
 
 
 const voiceBtn=document.getElementById('voiceBtn'), voiceText=document.getElementById('voiceText'), voicePlay=document.getElementById('voicePlay'), voiceStop=document.getElementById('voiceStop'), voiceChoice=document.getElementById('voiceChoice'), voiceSpeed=document.getElementById('voiceSpeed');
-let voiceBusy=false,voiceEpoch=0,voiceWorker=null,voiceWorkerReady=false,voicePending=null,voiceSource=null,voiceWarm=null;
+let voiceBusy=false,voiceEpoch=0,voiceWorker=null,voiceWorkerReady=false,voicePending=null,voiceSource=null,voiceWarm=null,voiceBackend='';
 const voiceCache=new Map();let voiceCacheBytes=0;
 voiceSpeed.oninput=()=>document.getElementById('voiceSpeedOut').value=Number(voiceSpeed.value).toFixed(2);
 voiceBtn.onclick=()=>{if(voiceBusy){cancelVoice();return}togglePanel(true);voiceText.scrollIntoView({block:'nearest'});voiceText.focus();warmVoice()};
@@ -404,7 +404,16 @@ self.onmessage=async({data})=>{
  try{
   if(!model){
    const {KokoroTTS}=await import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js');
-   model=await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'wasm',progress_callback:p=>{if(p.status==='progress')self.postMessage({id,progress:Math.round(p.progress||0),file:p.file||''})}});
+   const progress_callback=p=>{if(p.status==='progress')self.postMessage({id,progress:Math.round(p.progress||0),file:p.file||''})};
+   const modelId='onnx-community/Kokoro-82M-v1.0-ONNX';
+   let adapter=null;
+   try{if(navigator.gpu)adapter=await navigator.gpu.requestAdapter()}catch{}
+   if(adapter){
+    self.postMessage({id,backend:'WebGPU · loading'});
+    try{model=await KokoroTTS.from_pretrained(modelId,{dtype:'fp32',device:'webgpu',progress_callback});self.postMessage({id,backend:'WebGPU'})}
+    catch(e){model=null;self.postMessage({id,backend:'CPU fallback'})}
+   }
+   if(!model){model=await KokoroTTS.from_pretrained(modelId,{dtype:'q8',device:'wasm',progress_callback});self.postMessage({id,backend:'CPU / WASM'})}
   }
   if(kind==='load'){self.postMessage({id,ready:true});return}
   const raw=await model.generate(text,{voice,speed});
@@ -420,6 +429,7 @@ function workerRequest(kind,data,id){
   try{voiceWorker=new Worker(url,{type:'module'})}finally{URL.revokeObjectURL(url)}
   voiceWorker.onmessage=({data:d})=>{
    if(!voicePending||d.id!==voicePending.id)return;
+   if(d.backend){voiceBackend=d.backend;s.textContent=d.backend;return}
    if(d.progress!==undefined){s.textContent='Loading local voice · '+d.progress+'%';return}
    const p=voicePending;voicePending=null;
    if(d.error)p.reject(new Error(d.error));else p.resolve(d);
@@ -519,7 +529,7 @@ async function speakVoice(){
    }
    // Synthesize one phrase ahead while the current phrase plays.
    pending=i+1<chunks.length?prepare(i+1):null;
-   s.textContent='Speaking · '+(i+1)+'/'+chunks.length+' · start '+firstDelay.toFixed(1)+'s';
+   s.textContent='Speaking · '+(i+1)+'/'+chunks.length+' · start '+firstDelay.toFixed(1)+'s · '+voiceBackend;
    await playVoicePCM(data,id);
    if(id!==voiceEpoch)return;
    if(pending)s.textContent='Preparing next phrase…';
