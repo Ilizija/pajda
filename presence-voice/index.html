@@ -399,7 +399,7 @@ const engineChoice=document.getElementById('voiceEngine');
 const neuralVoices={ether:'en_US-amy-low',prism:'en_US-lessac-low',origin:'en_US-ryan-low'};
 let piperModule=null;
 const neuralCache=new Map();
-function engineUI(){const classic=engineChoice.value==='formant';const nano=engineChoice.value.startsWith('sano-');for(const k of ['Pitch','Range','Character','Preset'])document.getElementById('form'+k).closest('label').style.display=(classic||(nano&&['Pitch','Preset'].includes(k)))?'flex':'none';document.getElementById('engineNote').textContent=classic?'Classic formant · local word timestamps':nano?'Nano · full-range voice effects · Reset for clean comparison · pitch also changes speed':'Local neural synthesis · first-use download · estimated subtitle timing'}
+function engineUI(){const classic=engineChoice.value==='formant';const nano=engineChoice.value.startsWith('sano-');for(const k of ['Pitch','Range','Character','Preset'])document.getElementById('form'+k).closest('label').style.display=(classic||(nano&&['Pitch','Preset'].includes(k)))?'flex':'none';document.getElementById('engineNote').textContent=classic?'Classic formant · local word timestamps':nano?'Nano · Rate controls independent tempo (150 = 1×). Pitch remains separate.':'Local neural synthesis · first-use download · estimated subtitle timing'}
 engineChoice.onchange=()=>{engineUI();try{localStorage.setItem('ilizija.engine.nano.v2',engineChoice.value)}catch{}};
 const formDefaults={Rate:150,Pitch:43,Range:24,Machine:0,Depth:0,Air:0,Metal:0,Double:0,Digital:0,Space:0,Clarity:0},formKeys=Object.keys(formDefaults),formEl=k=>document.getElementById('form'+k);
 try{const v=localStorage.getItem('ilizija.engine.nano.v2');if([...engineChoice.options].some(o=>o.value===v))engineChoice.value=v}catch{}
@@ -510,6 +510,29 @@ function voiceAnalyser(){
  floor=.0015;band.fill(0);resetRhythm();active=true;document.getElementById('signalRail').classList.add('live');keepAwake()
 }
 let sanoEngine=null;
+// Waveform-similarity overlap-add: change duration without resampling pitch.
+function nanoTempo(input,rate,speed){
+ if(Math.abs(speed-1)<.005||input.length<rate*.08)return input;
+ const target=Math.max(1,Math.round(input.length/speed)),win=Math.round(rate*.04),hop=Math.floor(win/2),search=Math.round(rate*.012);
+ const out=new Float32Array(target);out.set(input.subarray(0,Math.min(win,target)));
+ for(let pos=hop;pos<target;pos+=hop){
+  const expected=Math.round(pos*speed),maxStart=Math.max(0,input.length-win);
+  let best=Math.min(maxStart,expected),score=-Infinity;
+  const lo=Math.max(0,expected-search),hi=Math.min(maxStart,expected+search),overlap=Math.min(hop,target-pos);
+  for(let k=lo;k<=hi;k+=4){
+   let xy=0,xx=1e-9,yy=1e-9;
+   for(let j=0;j<overlap;j+=4){const x=out[pos+j],y=input[k+j]||0;xy+=x*y;xx+=x*x;yy+=y*y}
+   const corr=xy/Math.sqrt(xx*yy)-.002*Math.abs(k-expected)/Math.max(1,search);
+   if(corr>score){score=corr;best=k}
+  }
+  for(let j=0;j<win&&pos+j<target;j++){
+   const y=input[best+j]||0;
+   if(j<hop){const w=j/hop;out[pos+j]=out[pos+j]*(1-w)+y*w}else out[pos+j]=y;
+  }
+ }
+ const fade=Math.min(Math.round(rate*.008),out.length);for(let i=0;i<fade;i++)out[out.length-1-i]*=i/fade;
+ return out;
+}
 async function sanoVoice(text,params,id,choice){
  const t=performance.now();
  if(!sanoEngine)sanoEngine=import('https://cdn.jsdelivr.net/npm/sanotts-web@0.3.0/dist/index.js').then(m=>m.SanoTTS.load()).catch(e=>{sanoEngine=null;throw e});
@@ -518,7 +541,7 @@ async function sanoVoice(text,params,id,choice){
  for(const chunk of chunks){
   if(id!==voiceEpoch)throw Error('Voice stopped');
   if(!chunk.trim())continue;
-  const result=await engine.synthesize(chunk.trim(),{voice:choice.slice(5),lengthScale:150/params.Rate,maxSeconds:60});
+  const result=await engine.synthesize(chunk.trim(),{voice:choice.slice(5),lengthScale:1,maxSeconds:60});
   if(id!==voiceEpoch)throw Error('Voice stopped');
   if(!result.samples?.length||!result.sampleRate)throw Error('Empty Sano output');
   if(rate&&rate!==result.sampleRate)throw Error('Sample rate changed');
@@ -546,7 +569,7 @@ async function sanoVoice(text,params,id,choice){
  }
  const gain=Math.min(1.5,.94/Math.max(.01,peak));for(let i=0;i<samples.length;i++)samples[i]*=gain;
  const elapsed=(performance.now()-t)/1000;
- return {samples,rate,variant:choice+' · '+elapsed.toFixed(2)+'s · '+(samples.length/rate/Math.max(.001,elapsed)).toFixed(1)+'x realtime',events:[]};
+ const paced=nanoTempo(samples,rate,params.Rate/150);return {samples:paced,rate,variant:choice+' · '+(params.Rate/150).toFixed(2)+'x tempo · '+(paced.length/rate).toFixed(1)+'s audio',events:[]};
 }
 async function neuralVoice(text,params,id,choice){
  const voiceId=neuralVoices[choice],key=JSON.stringify([voiceId,text]);
