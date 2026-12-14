@@ -196,7 +196,9 @@ function rhythmicMotion(dt){
  const [pitch,yaw,roll]=d.gaze;
  // Restore the original subtle living rotation, independent of expressive gaze.
  // Major audible movements redirect its axis gradually, without snapping.
- const driftSpeed=.075*Math.min(1.7,cfg.danceSpin)*(1+.45*club)*(.25+.75*d.attention);
+ const isListener=document.body.classList.contains('signal-listener');
+ const idleDrift=isListener && !active && !entranceMotion.matches ? .145 : 0;
+ const driftSpeed=Math.max(idleDrift,.075*Math.min(1.7,cfg.danceSpin)*(1+.45*club)*(.25+.75*d.attention));
  for(let i=0;i<3;i++)d.driftVelocity[i]=approach(d.driftVelocity[i],d.driftGoal[i]*driftSpeed,.65,dt);
  const driftMag=Math.hypot(...d.driftVelocity);
  if(driftMag>1e-8){
@@ -338,11 +340,14 @@ function sound(dt){
  vocal=approach(vocal,voiceTarget,voiceTarget>vocal?32:26,dt);
  m.style.height=(Math.pow(clamp(level),.65)*100).toFixed(1)+'%';
 }
-let listenerCenter=.40;
-function draw(ms){requestAnimationFrame(draw);const t=ms/1000,dt=Math.min(.05,Math.max(.001,(ms-last)/1000||.016));last=ms;sound(dt);rhythmicMotion(dt);musicalColor(dt);const listening=document.body.classList.contains("signal-listener");const quietStage=document.body.classList.contains("listener-quiet");listenerCenter=approach(listenerCenter,quietStage?.34:(H<480?.43:.40),4,dt);const mat=orientation(),zoom=rhythm.zoom,cx=W/2+Math.min(W,H)*rhythm.swayX,cy=H*(listening?listenerCenter:.48)+Math.min(W,H)*rhythm.swayY,r=R*.40*cfg.scale*cfg.core*zoom;
+let listenerCenter=.40, entranceAge=0;
+const entranceMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+function draw(ms){requestAnimationFrame(draw);const t=ms/1000,dt=Math.min(.05,Math.max(.001,(ms-last)/1000||.016));last=ms;sound(dt);rhythmicMotion(dt);musicalColor(dt);const listening=document.body.classList.contains("signal-listener");const quietStage=document.body.classList.contains("listener-quiet");listenerCenter=approach(listenerCenter,quietStage?.34:(H<480?.43:.40),4,dt);if(listening)entranceAge+=dt;const arrival=listening&&!entranceMotion.matches&&!active&&entranceAge<2.2?Math.pow(Math.sin(Math.PI*entranceAge/2.2),2):0;
+const idle=listening&&!entranceMotion.matches&&!active?1:0,drift=idle*(1-arrival);
+const mat=orientation(),zoom=rhythm.zoom*(1+.18*arrival),cx=W/2+Math.min(W,H)*(rhythm.swayX+arrival*.035*Math.sin(entranceAge*3)+drift*.012*Math.sin(t*.57)),cy=H*(listening?listenerCenter:.48)+Math.min(W,H)*(rhythm.swayY-arrival*.045+drift*.012*Math.sin(t*.83)),r=R*.40*cfg.scale*cfg.core*zoom;
 g.globalCompositeOperation='source-over';if(document.body.classList.contains('signal-listener'))g.clearRect(0,0,W,H);else{g.fillStyle='#050308';g.fillRect(0,0,W,H);}// Near-black space: the light originates at a single compact nucleus.
 const energy=band.reduce((sum,v)=>sum+v*v,0)/BANDS;
-const ignition=vocal;
+const ignition=Math.max(vocal,.32*arrival);
 const nucleus=Math.max(1,r*(.012+.48*ignition));
 const bloom=g.createRadialGradient(cx,cy,0,cx,cy,nucleus*5);
 bloom.addColorStop(0,'rgba(255,248,235,'+(.025+.975*ignition)+')');
@@ -357,8 +362,8 @@ const camera=R*7*cfg.scale*zoom;
 for(let i=0;i<N;i++){
  if(cfg.density<256 && Math.floor(i/64)>=cfg.density/64)continue;
  const p=points[i],x=mat[0]*p.x+mat[1]*p.y+mat[2]*p.z,y=mat[3]*p.x+mat[4]*p.y+mat[5]*p.z,z=mat[6]*p.x+mat[7]*p.y+mat[8]*p.z,depth=clamp((z+1)/2);
- const a=band[p.k];
- // Each radial displacement follows the current band envelope directly.
+ const a=Math.max(band[p.k],arrival*(.035+.13*Math.pow(Math.max(0,Math.sin(p.h*16+entranceAge*3)),3)));
+ // Audible motion remains audio-driven; the opening gesture is visual only.
  p.stretch=clamp(Math.pow(a,.92)*(.72+.48*p.h));
  p.temperature=clamp(Math.pow(p.stretch,1.40)*1.12*cfg.heat);
  const root=r;
