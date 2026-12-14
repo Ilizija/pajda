@@ -342,12 +342,20 @@ function sound(dt){
 }
 let listenerCenter=.40, entranceAge=0;
 const entranceMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
-function draw(ms){requestAnimationFrame(draw);const t=ms/1000,dt=Math.min(.05,Math.max(.001,(ms-last)/1000||.016));last=ms;sound(dt);rhythmicMotion(dt);musicalColor(dt);const listening=document.body.classList.contains("signal-listener");const quietStage=document.body.classList.contains("listener-quiet");listenerCenter=approach(listenerCenter,quietStage?.34:(H<480?.43:.40),4,dt);if(listening)entranceAge+=dt;const arrival=listening&&!entranceMotion.matches&&!active&&entranceAge<2.2?Math.pow(Math.sin(Math.PI*entranceAge/2.2),2):0;
-const idle=listening&&!entranceMotion.matches&&!active?1:0,drift=idle*(1-arrival);
-const mat=orientation(),zoom=rhythm.zoom*(1+.18*arrival),cx=W/2+Math.min(W,H)*(rhythm.swayX+arrival*.035*Math.sin(entranceAge*3)+drift*.012*Math.sin(t*.57)),cy=H*(listening?listenerCenter:.48)+Math.min(W,H)*(rhythm.swayY-arrival*.045+drift*.012*Math.sin(t*.83)),r=R*.40*cfg.scale*cfg.core*zoom;
+function draw(ms){requestAnimationFrame(draw);const t=ms/1000,dt=Math.min(.05,Math.max(.001,(ms-last)/1000||.016));last=ms;sound(dt);rhythmicMotion(dt);musicalColor(dt);const listening=document.body.classList.contains("signal-listener");const quietStage=document.body.classList.contains("listener-quiet");listenerCenter=approach(listenerCenter,quietStage?.34:(H<480?.43:.40),4,dt);if(listening)entranceAge+=dt;
+// A single sharp radial release and axial turn. No scripted translation or zoom.
+const entryProgress=Math.min(1,entranceAge/.85);
+const entering=listening&&!entranceMotion.matches&&entryProgress<1;
+const arrival=entering?Math.pow(1-entryProgress,1.65):0;
+const mat=orientation();
+if(entering){
+ const angle=1.35+(Math.PI*2-1.35)*(1-Math.pow(1-entryProgress,2.2)),c=Math.cos(angle),sn=Math.sin(angle);
+ for(let i=0;i<3;i++){const x=mat[i],z=mat[i+6];mat[i]=c*x+sn*z;mat[i+6]=-sn*x+c*z;}
+}
+const zoom=rhythm.zoom,cx=W/2+Math.min(W,H)*rhythm.swayX,cy=H*(listening?listenerCenter:.48)+Math.min(W,H)*rhythm.swayY,r=R*.40*cfg.scale*cfg.core*zoom;
 g.globalCompositeOperation='source-over';if(document.body.classList.contains('signal-listener'))g.clearRect(0,0,W,H);else{g.fillStyle='#050308';g.fillRect(0,0,W,H);}// Near-black space: the light originates at a single compact nucleus.
 const energy=band.reduce((sum,v)=>sum+v*v,0)/BANDS;
-const ignition=Math.max(vocal,.32*arrival);
+const ignition=Math.max(vocal,.46*arrival);
 const nucleus=Math.max(1,r*(.012+.48*ignition));
 const bloom=g.createRadialGradient(cx,cy,0,cx,cy,nucleus*5);
 bloom.addColorStop(0,'rgba(255,248,235,'+(.025+.975*ignition)+')');
@@ -362,7 +370,7 @@ const camera=R*7*cfg.scale*zoom;
 for(let i=0;i<N;i++){
  if(cfg.density<256 && Math.floor(i/64)>=cfg.density/64)continue;
  const p=points[i],x=mat[0]*p.x+mat[1]*p.y+mat[2]*p.z,y=mat[3]*p.x+mat[4]*p.y+mat[5]*p.z,z=mat[6]*p.x+mat[7]*p.y+mat[8]*p.z,depth=clamp((z+1)/2);
- const a=Math.max(band[p.k],arrival*(.035+.13*Math.pow(Math.max(0,Math.sin(p.h*16+entranceAge*3)),3)));
+ const a=Math.max(band[p.k],arrival*(.055+.26*Math.pow(Math.max(0,Math.sin(p.h*16)),3)));
  // Audible motion remains audio-driven; the opening gesture is visual only.
  p.stretch=clamp(Math.pow(a,.92)*(.72+.48*p.h));
  p.temperature=clamp(Math.pow(p.stretch,1.40)*1.12*cfg.heat);
