@@ -279,7 +279,18 @@ function musicalColor(dt){
  }
  palette=entry.palette;sprites=entry.sprites;
 }
-function resize(){dpr=Math.min(devicePixelRatio||1,1.6);W=innerWidth;H=innerHeight;c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);g.setTransform(dpr,0,0,dpr,0,0);R=Math.min(W,H)*.32}addEventListener('resize',resize);resize();
+function resize(){
+ const rect=c.getBoundingClientRect(),w=rect.width||c.clientWidth||innerWidth,h=rect.height||c.clientHeight||innerHeight;
+ if(!Number.isFinite(w)||!Number.isFinite(h)||w<2||h<2)return false;
+ const ratio=Math.min(devicePixelRatio||1,1.6),pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio));
+ if(W!==w||H!==h||dpr!==ratio||c.width!==pw||c.height!==ph){
+  W=w;H=h;dpr=ratio;R=Math.min(W,H)*.32;
+  if(c.width!==pw)c.width=pw;if(c.height!==ph)c.height=ph;
+  g.setTransform(dpr,0,0,dpr,0,0);
+ }
+ return true;
+}
+resize();
 // Keep the display awake only while the live visualizer is active and visible.
 let wakeLock=null,wakePending=false;
 async function keepAwake(){
@@ -379,7 +390,10 @@ function stepIdleDance(dt,listening){
  d.energy=approach(d.energy,d.goalEnergy,d.goalEnergy>d.energy?20:7,dt);
  d.speed=approach(d.speed,d.goalSpeed,7,dt);
 }
-function draw(ms){requestAnimationFrame(draw);const t=ms/1000,dt=Math.min(.05,Math.max(.001,(ms-last)/1000||.016));last=ms;sound(dt);
+let visualFrame=0;
+function draw(ms){visualFrame=0;if(!document.hidden)visualFrame=requestAnimationFrame(draw);
+ if(!resize()||document.hidden)return;
+ const t=ms/1000,dt=Math.min(.05,Math.max(.001,(ms-last)/1000||.016));last=ms;sound(dt);
 const listening=document.body.classList.contains("signal-listener");
 stepIdleDance(dt,listening);rhythmicMotion(dt);musicalColor(dt);
 const quietStage=document.body.classList.contains("listener-quiet");listenerCenter=approach(listenerCenter,quietStage?.34:(H<480?.43:.40),4,dt);
@@ -1016,5 +1030,20 @@ if(publicListener&&renderMode)window.prepareSignalNarration=async function(voice
  return {wav:btoa(binary),timing:{voice,text:part.text,words,sections:data.sections,duration:samples.length/data.rate}};
 };
 
-requestAnimationFrame(draw);addEventListener('pagehide',()=>{active=false;releaseAwake();stream?.getTracks().forEach(t=>t.stop());ctx?.close().catch(()=>{})});
+// The iframe may initially be laid out while its parent dialog is hidden.
+// Repaint immediately when its viewport becomes valid; never run duplicate loops.
+function kickVisual(){
+ if(visualFrame)cancelAnimationFrame(visualFrame);
+ visualFrame=0;last=0;
+ if(!document.hidden)draw(performance.now());
+}
+addEventListener('resize',kickVisual);
+addEventListener('pageshow',kickVisual);
+document.addEventListener('visibilitychange',kickVisual);
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(kickVisual).observe(c);
+addEventListener('message',event=>{
+ if(event.source===parent&&event.origin==='https://ilizija.com'&&event.data?.type==='ilizija-presence-visible')kickVisual();
+});
+kickVisual();
+addEventListener('pagehide',()=>{if(visualFrame)cancelAnimationFrame(visualFrame);visualFrame=0;active=false;releaseAwake();stream?.getTracks().forEach(t=>t.stop());ctx?.close().catch(()=>{})});
 </script></body></html>
