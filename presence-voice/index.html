@@ -197,9 +197,10 @@ function rhythmicMotion(dt){
  // Restore the original subtle living rotation, independent of expressive gaze.
  // Major audible movements redirect its axis gradually, without snapping.
  const isListener=document.body.classList.contains('signal-listener');
- const idleDrift=isListener && !active && !entranceMotion.matches ? .145 : 0;
+ const idleDrift=isListener && idleDance.live ? idleDance.speed : 0;
  const driftSpeed=Math.max(idleDrift,.075*Math.min(1.7,cfg.danceSpin)*(1+.45*club)*(.25+.75*d.attention));
- for(let i=0;i<3;i++)d.driftVelocity[i]=approach(d.driftVelocity[i],d.driftGoal[i]*driftSpeed,.65,dt);
+ const driftAxis=isListener&&idleDance.live?idleDance.axis:d.driftGoal;
+ for(let i=0;i<3;i++)d.driftVelocity[i]=approach(d.driftVelocity[i],driftAxis[i]*driftSpeed,idleDance.live?7:.65,dt);
  const driftMag=Math.hypot(...d.driftVelocity);
  if(driftMag>1e-8){
   const axis=d.driftVelocity.map(v=>v/driftMag);
@@ -340,19 +341,43 @@ function sound(dt){
  vocal=approach(vocal,voiceTarget,voiceTarget>vocal?32:26,dt);
  m.style.height=(Math.pow(clamp(level),.65)*100).toFixed(1)+'%';
 }
-let listenerCenter=.40, entranceAge=0;
+let listenerCenter=.40;
 const entranceMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
-function draw(ms){requestAnimationFrame(draw);const t=ms/1000,dt=Math.min(.05,Math.max(.001,(ms-last)/1000||.016));last=ms;sound(dt);rhythmicMotion(dt);musicalColor(dt);const listening=document.body.classList.contains("signal-listener");const quietStage=document.body.classList.contains("listener-quiet");listenerCenter=approach(listenerCenter,quietStage?.34:(H<480?.43:.40),4,dt);if(listening)entranceAge+=dt;
-// A single sharp radial release and axial turn. No scripted translation or zoom.
-const entryProgress=Math.min(1,entranceAge/.85);
-const entering=listening&&!entranceMotion.matches&&entryProgress<1;
-const arrival=entering?Math.pow(1-entryProgress,1.65):0;
-const mat=orientation();
-if(entering){
- const angle=1.35+(Math.PI*2-1.35)*(1-Math.pow(1-entryProgress,2.2)),c=Math.cos(angle),sn=Math.sin(angle);
- for(let i=0;i<3;i++){const x=mat[i],z=mat[i+6];mat[i]=c*x+sn*z;mat[i+6]=-sn*x+c*z;}
+// A small local movement policy, not a timeline or a speech simulation.
+// Choose a new intention only when the previous movement has settled.
+const idleDance={live:false,axis:[0,1,0],speed:.22,energy:0,goalSpeed:.22,goalEnergy:0,left:0,kind:'',phase:0,reply:false};
+function chooseIdleMove(response=false){
+ const d=idleDance,choices=response?['turn','spark','tilt']:['rest','gaze','turn','spark','tilt'];
+ const options=choices.filter(k=>k!==d.kind);
+ d.kind=options[Math.floor(Math.random()*options.length)];
+ const a=[Math.random()-.5,Math.random()-.5,Math.random()-.5],n=Math.hypot(...a)||1;
+ d.axis=a.map(v=>v/n);d.phase=Math.random()*Math.PI*2;
+ const range=(lo,hi)=>lo+Math.random()*(hi-lo);
+ if(response){d.goalSpeed=range(3.1,5.8);d.goalEnergy=range(.6,.9);d.left=range(.38,.68);}
+ else if(d.kind==='rest'){d.goalSpeed=range(.13,.28);d.goalEnergy=0;d.left=range(1.7,3.6);}
+ else if(d.kind==='gaze'||d.kind==='tilt'){d.goalSpeed=range(.38,.85);d.goalEnergy=range(.01,.10);d.left=range(.8,1.7);}
+ else if(d.kind==='turn'){d.goalSpeed=range(.9,1.8);d.goalEnergy=range(.04,.18);d.left=range(.65,1.2);}
+ else{d.goalSpeed=range(.4,1);d.goalEnergy=range(.2,.46);d.left=range(.35,.75);}
+ d.reply=response;
 }
-const zoom=rhythm.zoom,cx=W/2+Math.min(W,H)*rhythm.swayX,cy=H*(listening?listenerCenter:.48)+Math.min(W,H)*rhythm.swayY,r=R*.40*cfg.scale*cfg.core*zoom;
+function stepIdleDance(dt,listening){
+ const d=idleDance,enabled=listening&&!entranceMotion.matches&&!document.hidden&&!listenerSession?.isPlaying();
+ if(!enabled){d.live=false;d.energy=0;d.speed=.22;d.left=0;d.reply=false;return;}
+ if(!d.live){d.live=true;chooseIdleMove(true);}
+ d.left-=dt;
+ if(d.left<=0){
+  if(d.reply||d.kind!=='rest'){d.kind='rest';d.reply=false;d.goalEnergy=0;d.goalSpeed=.20+Math.random()*.14;d.left=1.2+Math.random()*2.1;}
+  else chooseIdleMove(false);
+ }
+ d.energy=approach(d.energy,d.goalEnergy,d.goalEnergy>d.energy?20:7,dt);
+ d.speed=approach(d.speed,d.goalSpeed,7,dt);
+}
+function draw(ms){requestAnimationFrame(draw);const t=ms/1000,dt=Math.min(.05,Math.max(.001,(ms-last)/1000||.016));last=ms;sound(dt);
+const listening=document.body.classList.contains("signal-listener");
+stepIdleDance(dt,listening);rhythmicMotion(dt);musicalColor(dt);
+const quietStage=document.body.classList.contains("listener-quiet");listenerCenter=approach(listenerCenter,quietStage?.34:(H<480?.43:.40),4,dt);
+const arrival=idleDance.live?idleDance.energy:0;
+const mat=orientation(),zoom=rhythm.zoom,cx=W/2+Math.min(W,H)*rhythm.swayX,cy=H*(listening?listenerCenter:.48)+Math.min(W,H)*rhythm.swayY,r=R*.40*cfg.scale*cfg.core*zoom;
 g.globalCompositeOperation='source-over';if(document.body.classList.contains('signal-listener'))g.clearRect(0,0,W,H);else{g.fillStyle='#050308';g.fillRect(0,0,W,H);}// Near-black space: the light originates at a single compact nucleus.
 const energy=band.reduce((sum,v)=>sum+v*v,0)/BANDS;
 const ignition=Math.max(vocal,.46*arrival);
@@ -370,7 +395,7 @@ const camera=R*7*cfg.scale*zoom;
 for(let i=0;i<N;i++){
  if(cfg.density<256 && Math.floor(i/64)>=cfg.density/64)continue;
  const p=points[i],x=mat[0]*p.x+mat[1]*p.y+mat[2]*p.z,y=mat[3]*p.x+mat[4]*p.y+mat[5]*p.z,z=mat[6]*p.x+mat[7]*p.y+mat[8]*p.z,depth=clamp((z+1)/2);
- const a=Math.max(band[p.k],arrival*(.055+.26*Math.pow(Math.max(0,Math.sin(p.h*16)),3)));
+ const a=Math.max(band[p.k],arrival*(.055+.26*Math.pow(Math.max(0,Math.sin(p.h*16+idleDance.phase)),3)));
  // Audible motion remains audio-driven; the opening gesture is visual only.
  p.stretch=clamp(Math.pow(a,.92)*(.72+.48*p.h));
  p.temperature=clamp(Math.pow(p.stretch,1.40)*1.12*cfg.heat);
@@ -413,7 +438,7 @@ function togglePanel(show){panel.hidden=!show;open.setAttribute('aria-expanded',
 document.getElementById('signalRail').onclick=()=>{if(chrome.classList.contains('hidden'))reveal();else if(active){togglePanel(false);hideUI()}else reveal()};
 open.onclick=()=>togglePanel(panel.hidden);document.querySelector('#closeSettings').onclick=()=>togglePanel(false);
 document.querySelector('#hide').onclick=()=>{togglePanel(false);if(active)hideUI();else s.textContent='Activate microphone first'};
-c.addEventListener('pointerdown',()=>{if(chrome.classList.contains('hidden'))reveal();else if(active&&panel.hidden)hideUI();else togglePanel(false)});
+c.addEventListener('pointerdown',()=>{if(publicListener&&idleDance.live&&!entranceMotion.matches)chooseIdleMove(true);if(chrome.classList.contains('hidden'))reveal();else if(active&&panel.hidden)hideUI();else togglePanel(false)});
 let pointerX=-1,pointerY=-1;document.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&(Math.abs(e.clientX-pointerX)+Math.abs(e.clientY-pointerY)>3)){pointerX=e.clientX;pointerY=e.clientY;reveal()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){togglePanel(false);reveal()}else if(chrome.classList.contains('hidden'))reveal()});
 const full=document.querySelector('#full');if(!document.documentElement.requestFullscreen)full.hidden=true;full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{ s.textContent='Fullscreen unavailable in this browser'}reveal()};
