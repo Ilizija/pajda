@@ -897,12 +897,16 @@ function performanceParts(text,choice){
  return parts;
 }
 function joinSignalPerformance(prepared,context){
- const rate=prepared[0].data.rate;let n=0,text='',spans=[],sections=[];
+ const rate=prepared[0].data.rate;let n=0,text='',spans=[],sections=[],captionTimeline=[];
  for(let i=0;i<prepared.length;i++){
   const {part,data}=prepared[i];if(data.rate!==rate)throw Error('Sample rate changed');
   const base=n/rate;
   for(const span of data.sentenceSpans||[])spans.push({...span,start:span.start+base,end:span.end+base});
   const separator=i?'\n\n':'';const from=text.length+separator.length;text+=separator+part.text;sections.push({from,to:text.length,start:base,end:base+data.samples.length/rate,role:part.role||'body'});
+  // Match words to the original rendered paragraph BEFORE joining text. Joining
+  // first can combine sentence boundaries across paragraph and title pauses.
+  const local=captionWords(part.text,data);
+  for(const w of local)captionTimeline.push({...w,pos:w.pos+from,time:base+w.time});
   n+=data.samples.length+(i<prepared.length-1?Math.round(rate*(part.gap||0)):0);
  }
  const samples=new Float32Array(n);let offset=0;
@@ -910,7 +914,7 @@ function joinSignalPerformance(prepared,context){
   const {part,data}=prepared[i];samples.set(data.samples,offset);offset+=data.samples.length+(i<prepared.length-1?Math.round(rate*(part.gap||0)):0);
  }
  const buf=context.createBuffer(1,n,rate);buf.copyToChannel(samples,0);
- return {part:{text},data:{samples,rate,sentenceSpans:spans,sections,events:[],variant:'Signal performance'},buf};
+ return {part:{text},data:{samples,rate,sentenceSpans:spans,sections,captionWords:captionTimeline,events:[],variant:'Signal performance'},buf};
 }
 function legacyPerformanceParts(text,choice){
  const mode=signalMode.value;if(demoSelected&&mode==='trio')return demoParts;if(mode==='solo')return [{text,choice}];
@@ -1105,7 +1109,8 @@ if(publicListener&&renderMode)window.prepareSignalNarration=async function(voice
  signalNarrator=voice;stagedShow=null;engineChoice.value='sano-heart';
  await speakVoice(true);
  const prepared=stagedShow?.prepared?.[0];if(!prepared)throw Error(s.textContent||'Narration preparation failed');
- const {part,data}=prepared;const words=captionWords(part.text,data),samples=data.samples;
+ const {part,data}=prepared;const words=data.captionWords||captionWords(part.text,data),samples=data.samples;
+ if(!data.captionWords||!words.every(w=>Number.isFinite(w.time)&&data.sections.some(section=>w.pos>=section.from&&w.pos<section.to&&w.time>=section.start-.001&&w.time<=section.end+.001)))throw Error('Narration timing outside rendered section');
  const wav=new ArrayBuffer(44+samples.length*2),view=new DataView(wav);
  const str=(at,value)=>{for(let i=0;i<value.length;i++)view.setUint8(at+i,value.charCodeAt(i))};
  str(0,'RIFF');view.setUint32(4,wav.byteLength-8,true);str(8,'WAVE');str(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,data.rate,true);view.setUint32(28,data.rate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);str(36,'data');view.setUint32(40,samples.length*2,true);
