@@ -1141,7 +1141,7 @@ document.addEventListener('visibilitychange',kickVisual);
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(kickVisual).observe(c);
 addEventListener('message',event=>{
  if(event.source!==parent||event.origin!==listenerParentOrigin)return;
- if(event.data?.type==='ilizija-presence-visible'){kickVisual();if(publicListener&&loadedSignal&&loadedSignal.slug===listenerSlug)notifySignal(loadedSignal)}
+ if(event.data?.type==='ilizija-presence-visible'){kickVisual();if(publicListener){notifyListenerParent({type:'ilizija-presence-ready',slug:new URLSearchParams(location.search).get('signal')});if(loadedSignal&&loadedSignal.slug===listenerSlug)notifySignal(loadedSignal)}}
  if(event.data?.type==='ilizija-presence-reveal')listenerChrome(Boolean(listenerSession?.isPlaying()));
  if(publicListener&&event.data?.type==='ilizija-presence-accent')applySignalPalette(event.data.primary,event.data.secondary);
 });
