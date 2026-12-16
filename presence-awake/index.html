@@ -375,7 +375,7 @@ $('share').onclick=async()=>{const url=origin+'/blog/'+slug;try{if(navigator.sha
 audio.addEventListener('playing',()=>{if(morph.busy)return;status.textContent='';updateControls();keepAwake()});
 audio.addEventListener('pause',()=>{updateControls();release()});
 audio.addEventListener('waiting',()=>{if(!audio.paused&&!morph.busy)status.textContent='Buffering narration…'});
-audio.addEventListener('ended',()=>{release();updateControls();tick(true)});
+audio.addEventListener('ended',()=>{release();updateControls();tick(true);if(morph.active&&awake&&!morph.busy)exitMobile()});
 audio.addEventListener('error',()=>{status.textContent='Prepared recording could not be loaded.';updateControls()});
 audio.addEventListener('seeked',()=>tick(true));
 audio.addEventListener('loadedmetadata',updateControls);
