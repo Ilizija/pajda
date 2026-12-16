@@ -6,7 +6,7 @@
 <title>The University of Light — Presence experiment</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Literata:wght@400;500;600&family=Source+Sans+3:wght@400;500;600&display=swap"><style>
 *{box-sizing:border-box}
-:root{--bg:#050506;--accent:#eac77c;--secondary:#bca17d;--muted:#a5a29c;--display:"Cormorant Garamond",Georgia,serif;--reading:"Literata",Georgia,serif;--ui:"Source Sans 3",Arial,sans-serif}
+:root{--bg:#000;--accent:#eac77c;--secondary:#bca17d;--muted:#a5a29c;--display:"Cormorant Garamond",Georgia,serif;--reading:"Literata",Georgia,serif;--ui:"Source Sans 3",Arial,sans-serif}
 html{scroll-behavior:auto;background:var(--bg);color-scheme:dark}body{margin:0;background:var(--bg);color:#e6e2da;font:400 clamp(18px,1.5vw,20px)/1.7 var(--reading)}
 button{font:inherit}a{color:inherit}main{width:min(1120px,calc(100% - 64px));margin:0 auto;padding:clamp(30px,3.5vw,64px) 0 60px}
 .stage{display:grid;grid-template-columns:clamp(280px,29vw,440px) minmax(0,1fr);gap:clamp(24px,2.4vw,44px);align-items:start}
@@ -31,7 +31,7 @@ body.awake.pinned .reading{height:100%;overflow-y:auto;overscroll-behavior:conta
 body.awake.pinned .reading::-webkit-scrollbar{display:none}
 @media(max-width:999px),(pointer:coarse){
  main{width:min(780px,100%);padding:0 0 60px}
- .stage{display:block}.frame{border-radius:0}.frame:after{background:linear-gradient(to bottom,transparent 88%,rgba(5,5,6,.32) 96%,#050506 100%)}
+ .stage{display:block}.frame{border-radius:0}.frame:after{background:linear-gradient(to bottom,transparent 88%,rgba(0,0,0,.32) 96%,#000 100%)}
  .intro{padding:18px clamp(16px,7.5vw,30px) 0}
  .titleline{gap:7px}.titleline h1{font-size:clamp(34px,8.7vw,58px);line-height:.99}
  .presence{width:clamp(76px,22vw,96px)}
@@ -53,7 +53,7 @@ body.awake .stage{width:min(100%,820px);margin:0 auto;display:block;min-height:0
 body.awake .visual{width:100%;min-width:0}
 body.awake .frame{width:100%;height:clamp(110px,29dvh,310px);aspect-ratio:auto;border-radius:0;position:relative;margin:0;isolation:isolate}
 body.awake .frame img{height:100%;width:100%;object-fit:cover;object-position:center}
-body.awake .frame:after{background:linear-gradient(to bottom,transparent 55%,#05050680 84%,#050506 100%);box-shadow:none}
+body.awake .frame:after{background:linear-gradient(to bottom,transparent 55%,#00080 84%,#000 100%);box-shadow:none}
 body.awake .intro{padding:0 20px;position:relative;margin:-5px auto 0}
 body.awake .titleline{width:fit-content;max-width:100%;margin:auto;align-items:center;gap:7px}
 body.awake .titlematter{flex:0 1 auto;text-align:center}
@@ -101,7 +101,7 @@ body.awake .reading .credit{margin:1.5em 0}
  body.mobile-morph .visual{width:100%}
  body.mobile-morph .frame{width:100%;height:var(--art-height,100vw);min-height:0;max-height:none;aspect-ratio:auto;border-radius:0;margin:0;overflow:hidden}
  body.mobile-morph .frame img{position:absolute;inset:0 auto auto 0;width:100%;height:auto;aspect-ratio:1;object-fit:contain;transform-origin:50% 50%;will-change:transform}
- body.mobile-morph .frame:after{background:linear-gradient(to bottom,transparent 82%,rgba(5,5,6,.32) 96%,#050506 100%);box-shadow:none}
+ body.mobile-morph .frame:after{background:linear-gradient(to bottom,transparent 82%,rgba(0,0,0,.32) 96%,#000 100%);box-shadow:none}
  body.mobile-morph .intro{padding:18px clamp(16px,7.5vw,30px) 0;margin:0;position:relative}
  body.mobile-morph .titleline{width:100%;max-width:none;margin:0;align-items:flex-start;gap:7px}
  body.mobile-morph .titlematter{min-width:0;flex:1;text-align:left}
@@ -151,7 +151,7 @@ body.awake .reading .credit{margin:1.5em 0}
  body.desktop-morph .visual{width:100%;min-width:0}
  body.desktop-morph .frame{width:100%;height:var(--art-height,var(--art-size));min-height:0;max-height:none;aspect-ratio:auto;border-radius:5px;margin:0;overflow:hidden}
  body.desktop-morph .frame img{position:absolute;inset:0 auto auto 0;width:100%;height:auto;aspect-ratio:1;object-fit:contain;transform-origin:0 0;will-change:transform}
- body.desktop-morph .frame:after{background:linear-gradient(to bottom,transparent 85%,#05050644 96%,#050506 100%);box-shadow:none}
+ body.desktop-morph .frame:after{background:linear-gradient(to bottom,transparent 85%,#00044 96%,#000 100%);box-shadow:none}
  body.desktop-morph .intro{padding:0;margin:0;position:relative}
  body.desktop-morph .titleline{width:100%;max-width:none;margin:0;align-items:center;gap:var(--title-gap)}
  body.desktop-morph .titlematter{min-width:0;flex:1;text-align:left}
@@ -180,6 +180,24 @@ body.awake .reading .credit{margin:1.5em 0}
  body.desktop-morph:not(.mobile-fixed) .reading .word{color:inherit;text-shadow:none}
  body.desktop-morph h1 .word{color:inherit;text-shadow:none}
  #frame,#titleline{view-transition-name:none}
+}
+
+/* Final optical refinements: pure black surface, centered editorial measure,
+   and breathing room beneath the title and above the moving prose. */
+:root{--bg:#000}
+html,body,main,.stage,.intro,.reading,#controls{background-color:#000}
+#controls button,#seek{background:transparent}
+#seek{-webkit-tap-highlight-color:transparent;box-shadow:none;border:0;outline-offset:3px}
+body.awake .frame:after{background:linear-gradient(to bottom,transparent 85%,#0005 96%,#000 100%)}
+@media(max-width:999px),(pointer:coarse){
+ .frame:after,body.mobile-morph .frame:after{background:linear-gradient(to bottom,transparent 85%,#0005 96%,#000 100%)}
+}
+@media(min-width:1000px) and (pointer:fine){
+ .reading,body.desktop-morph .reading{width:min(760px,100%);max-width:760px;margin:clamp(54px,6vw,84px) auto 0;padding:0;text-align:left}
+ body.desktop-morph.mobile-fixed .reading{width:min(760px,100%);margin:0 auto;padding:clamp(34px,4vw,56px) 0 0;background:#000;mask-image:linear-gradient(to bottom,transparent,#000 14px,#000 calc(100% - 24px),transparent)}
+ body.desktop-morph .frame:after{background:none;box-shadow:none}
+ body.desktop-morph #controls{margin-top:calc(18px * var(--control-alpha,0));margin-bottom:calc(12px * var(--control-alpha,0))}
+ body.desktop-morph .intro{background:#000}
 }
 </style></head>
 <body><main id="page"><section class="stage" id="stage"><div class="visual"><div class="frame" id="frame"><img id="art" alt=""></div></div><div class="intro" id="intro"><div class="titleline" id="titleline"><button id="presence" class="presence" aria-label="Awaken Presence" aria-pressed="false" disabled><canvas id="orb" width="144" height="144" aria-hidden="true"></canvas></button><div class="titlematter"><div id="meta" class="meta"></div><h1 id="title">The University of Light</h1></div></div><div id="controls" aria-label="Narration controls"><button id="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg></button><input id="seek" type="range" min="0" max="1" step=".05" value="0" aria-label="Playback position"><button id="share" type="button" aria-label="Share article"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6.7 10.8 10-5.3M6.7 13.2l10 5.3"/><circle cx="4.5" cy="12" r="1.65" fill="currentColor" stroke="none"/><circle cx="19" cy="4.5" r="1.65" fill="currentColor" stroke="none"/><circle cx="19" cy="19.5" r="1.65" fill="currentColor" stroke="none"/></svg></button><span id="toast" role="status"></span></div><p id="status" class="status" role="status">Preparing the original Signal…</p><p id="deck" class="deck"></p></div></section><article class="reading" id="reading" aria-label="Signal text" tabindex="0"><div id="body" class="bodytext"></div><p id="credit" class="credit">— PAJDA</p><a class="labback" href="../">← PAJDA LAB / EXPERIMENT 002</a></article></main>
@@ -360,17 +378,15 @@ function paintMobile(p,t=0){
  root.style.setProperty('--control-events',!morph.busy&&p>.99?'auto':'none');
  const duration=Number.isFinite(audio.duration)&&audio.duration>0?audio.duration:manifest?.duration||1;
  const progress=audio.ended&&!morph.busy?1:clamp(t/duration,0,1);
- // Start 30% wider than the previous 4.4x shot. Keep the crop top-referenced:
- // the lower edge opens as the image retreats, with a restrained linear
- // downward pan (20% of source height, bounded by the actual image edges).
+ // Top-anchored Ken Burns zoom-out, synchronized with narration.
  const travel=reduced.matches?(progress>=1?1:0):progress;
  const initialZoom=3.08,listeningZoom=initialZoom+(1-initialZoom)*travel;
  const zoom=1+(listeningZoom-1)*p;
- const initialTop=clamp(.439-morph.target/(2*full*initialZoom),0,1);
- const top=clamp((initialTop+.20*travel)*p,0,Math.max(0,1-height/(full*zoom)));
- const focalX=.475+.025*travel;
+ // The tree and sky must remain at the top edge throughout playback.
+ // Reveal the artwork downward by zooming out, never by cropping its top.
+ const focalX=.55-.05*travel;
  const shiftX=clamp((full*.5-zoom*full*focalX)*p,full*(1-zoom),0);
- const shiftY=-zoom*full*top;
+ const shiftY=0;
  art.style.transformOrigin='0 0';
  art.style.transform='translate3d('+shiftX.toFixed(2)+'px,'+shiftY.toFixed(2)+'px,0) scale('+zoom.toFixed(4)+')';
  art.style.objectPosition='50% 50%';
