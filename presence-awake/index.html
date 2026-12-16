@@ -169,8 +169,8 @@ body.awake .reading .credit{margin:1.5em 0}
  body.desktop-morph .reading h2{font:600 15px/1.35 var(--ui);letter-spacing:.11em;margin:3.6em 0 1.1em}
  body.desktop-morph .reading .credit{font:italic 400 clamp(18px,1.5vw,20px)/1.7 var(--reading);letter-spacing:normal;color:var(--muted);margin-top:3em}
  body.desktop-morph.mobile-fixed{overflow:hidden}
- body.desktop-morph.mobile-fixed main{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);padding-top:clamp(18px,4vh,48px);padding-bottom:0;overflow:hidden}
- body.desktop-morph.mobile-fixed .reading{height:100%;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;margin-top:0;padding:30px 0 0;mask-image:linear-gradient(to bottom,transparent,#000 20px,#000 calc(100% - 24px),transparent)}
+ body.desktop-morph.mobile-fixed main{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);padding-top:clamp(40px,5vw,76px);padding-bottom:0;overflow:hidden}
+ body.desktop-morph.mobile-fixed .reading{height:100%;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;margin-top:0;padding:clamp(44px,5vw,72px) 0 0;mask-image:linear-gradient(to bottom,transparent,#000 20px,#000 calc(100% - 24px),transparent)}
  body.desktop-morph.mobile-fixed .reading::after{content:"";display:block;height:50dvh}
  body.desktop-morph.mobile-fixed .reading::-webkit-scrollbar{display:none}
  body.desktop-morph .labback{display:none}
@@ -348,7 +348,7 @@ async function play(){
 function measureMobile(){
  morph.width=$('frame').getBoundingClientRect().width||Math.min(innerWidth,780);
  const height=window.visualViewport?.height||innerHeight;
- morph.target=Math.max(74,Math.min(morph.width,height*(desktopOnly.matches?.34:.29),Math.max(74,height-310)));
+ morph.target=Math.max(74,Math.min(morph.width,height*(desktopOnly.matches ? .34 : .29),Math.max(74,height-310)));
 }
 function paintMobile(p,t=0){
  const root=document.body,full=morph.width,height=full+(morph.target-full)*p;
