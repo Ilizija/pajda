@@ -290,10 +290,14 @@ function paintMobile(p,t=0){
  root.style.setProperty('--control-visibility',p>.33?'visible':'hidden');
  root.style.setProperty('--control-events',!morph.busy&&p>.99?'auto':'none');
  const progress=clamp(t/(manifest?.duration||1),0,1);
- // Never enlarge the source more than 12%; the crop itself is not a zoom.
- const zoom=reduced.matches?1:1+.12*p*(1-progress);
- const centerShift=(height-full)*.5*p;
- art.style.transform='translate3d(0,'+centerShift.toFixed(2)+'px,0) scale('+zoom.toFixed(4)+')';
+ // University of Light: the telescope observer inside the glowing library.
+ // Normalized focal point measured from the original square artwork.
+ const focalX=.475,focalY=.439;
+ const listeningZoom=reduced.matches?4.4:4.4-1.3*progress;
+ const zoom=1+(listeningZoom-1)*p;
+ const shiftX=zoom*full*(.5-focalX)*p;
+ const shiftY=(height-full)*.5+zoom*full*(.5-focalY)*p;
+ art.style.transform='translate3d('+shiftX.toFixed(2)+'px,'+shiftY.toFixed(2)+'px,0) scale('+zoom.toFixed(4)+')';
  art.style.objectPosition='50% 50%';
 }
 function morphTo(target,during,done,startingTime=0){
