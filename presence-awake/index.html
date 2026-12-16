@@ -4,19 +4,72 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="dark">
 <title>The University of Light — Presence experiment</title>
-<style>
-*{box-sizing:border-box}html{scroll-behavior:auto}body{margin:0;background:#090a0c;color:#e8e4dc;font:clamp(19px,2.05vw,27px)/1.6 Georgia,serif;--accent:#eac77c;--muted:#a4a09a}a{color:inherit}button{font:inherit}header{max-width:1380px;margin:auto;padding:22px clamp(20px,5vw,74px);display:flex;justify-content:space-between;align-items:center;font:10px/1.5 system-ui,sans-serif;letter-spacing:.18em;color:var(--muted)}header a{text-decoration:none}main{max-width:1380px;margin:auto;padding:24px clamp(20px,5vw,74px) 15vh;display:grid;grid-template-columns:minmax(0, .9fr) minmax(0,1.1fr);gap:clamp(28px,5vw,78px);align-items:start}.visual{position:sticky;top:7vh;min-width:0}.frame{aspect-ratio:1;overflow:hidden;position:relative;background:#151414;border-radius:5px;isolation:isolate}.frame img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1);will-change:transform}.frame:after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 45px #0002}.visual small{display:block;font:11px system-ui,sans-serif;letter-spacing:.1em;color:var(--muted);margin-top:12px}.reading{min-width:0}.titleline{display:flex;align-items:center;gap:17px;margin:0 0 22px}.titleline h1{font-size:clamp(39px,5.3vw,78px);line-height:.99;letter-spacing:-.055em;color:var(--accent);font-weight:400;margin:0}.presence{background:transparent;border:0;padding:0;width:60px;height:60px;flex:0 0 60px;cursor:pointer;color:var(--accent);border-radius:50%;display:grid;place-items:center;z-index:5}.presence canvas{display:block;width:60px;height:60px}.presence:focus-visible,.seekable:focus-visible{outline:1px solid var(--accent);outline-offset:5px}.presence:disabled{opacity:.45;cursor:wait}.presence.docked{position:fixed;top:18px;right:18px;background:#090a0ce8;box-shadow:0 0 24px #0005;backdrop-filter:blur(12px)}.meta{font:600 10px/1.5 system-ui,sans-serif;letter-spacing:.13em;color:#bcb7ae;margin-bottom:20px}.deck{font-size:1.13em;line-height:1.45;margin:0 0 1.7em}.bodytext p{margin:0 0 1.16em}.bodytext h2{font:500 13px/1.5 system-ui,sans-serif;letter-spacing:.25em;color:var(--accent);margin:3.2em 0 1.3em}.credit{font-style:italic;color:var(--muted);margin-top:3em}.word{transition:color .16s;white-space:normal}.awake .word{color:#b8b3aa}.awake .word.spoken{color:#e5e0d6}.awake .word.current{color:#ffe3a3;text-shadow:0 0 13px #eac77c48}.awake .seekable{cursor:pointer}.status{min-height:1.5em;font:12px/1.5 system-ui,sans-serif;color:var(--muted);margin:0 0 15px}.status:empty{display:none}.follow{position:fixed;bottom:20px;right:20px;z-index:6;border:1px solid #d7bf7a55;background:#0b0c0deb;color:#eac77c;border-radius:30px;padding:9px 15px;font:12px system-ui,sans-serif;cursor:pointer}.follow[hidden]{display:none}.reading p,.reading h2{scroll-margin-top:30vh}.hint{color:var(--muted);font:11px system-ui,sans-serif;margin:-10px 0 24px}
-@media(max-width:760px){header{padding:17px 20px}main{display:block;padding:4px 20px 20vh}.visual{position:relative;top:auto;margin:0 0 25px}.visual small{display:none}.frame{border-radius:4px}.awake .visual{position:sticky;top:0;z-index:3;margin:0 -20px 22px;padding:0 0 8px;background:linear-gradient(#090a0c 90%,#090a0c00)}.awake .frame{aspect-ratio:2.2;max-height:29dvh;border-radius:0}.presence{width:48px;height:48px;flex-basis:48px}.presence canvas{width:48px;height:48px}.presence.docked{top:8px;right:10px}.titleline{gap:11px}.titleline h1{font-size:clamp(38px,10vw,60px)}.bodytext{font-size:clamp(19px,5.3vw,25px)}.follow{bottom:max(15px,env(safe-area-inset-bottom));right:12px}}
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Literata:wght@400;500;600&family=Source+Sans+3:wght@400;500;600&display=swap"><style>
+*{box-sizing:border-box}
+:root{--bg:#050506;--accent:#eac77c;--secondary:#bca17d;--muted:#a5a29c;--display:"Cormorant Garamond",Georgia,serif;--reading:"Literata",Georgia,serif;--ui:"Source Sans 3",Arial,sans-serif}
+html{scroll-behavior:auto;background:var(--bg);color-scheme:dark}body{margin:0;background:var(--bg);color:#e6e2da;font:400 clamp(18px,1.5vw,20px)/1.7 var(--reading)}
+button{font:inherit}a{color:inherit}main{width:min(1120px,calc(100% - 64px));margin:0 auto;padding:clamp(30px,3.5vw,64px) 0 60px}
+.stage{display:grid;grid-template-columns:clamp(280px,29vw,440px) minmax(0,1fr);gap:clamp(24px,2.4vw,44px);align-items:start}
+.visual{min-width:0}.frame{aspect-ratio:1;overflow:hidden;position:relative;background:var(--bg);border-radius:5px;isolation:isolate}
+.frame img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1);will-change:transform}
+.frame:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2}
+.intro{min-width:0;padding-top:2px}.titleline{display:flex;align-items:flex-start;gap:clamp(7px,1.5vw,16px);margin:0}
+.titlematter{min-width:0;flex:1}.titleline h1{font:400 clamp(38px,4vw,64px)/1 var(--display);letter-spacing:-.045em;color:var(--accent);margin:0;text-wrap:balance}
+.presence{background:transparent;border:0;padding:0;width:clamp(58px,5.2vw,76px);aspect-ratio:1;flex:none;cursor:pointer;color:var(--accent);display:grid;place-items:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent;overflow:visible;transform:translate(-19%,-15%)}
+.presence canvas{display:block;width:100%;height:100%;pointer-events:none}.presence:focus{outline:none}.presence:focus-visible canvas{filter:brightness(1.45);transform:scale(1.07)}.presence:disabled{opacity:.5;cursor:wait}
+.meta{font:600 10px/1.35 var(--ui);letter-spacing:.13em;text-transform:uppercase;color:var(--secondary);margin:0 0 7px}.meta strong{color:#f4f2ed;font-weight:600}
+.deck{font:400 clamp(22px,2.2vw,29px)/1.4 var(--display);color:#aaa8a3;margin:clamp(18px,2vw,28px) 0 0}
+.reading{width:min(860px,100%);margin:clamp(24px,3vw,40px) auto 0;min-width:0;outline:none}
+.bodytext p{margin:0 0 1.15em}.bodytext h2{font:600 15px/1.35 var(--ui);letter-spacing:.11em;color:var(--secondary);margin:3.6em 0 1.1em}.credit{font-style:italic;color:var(--muted);margin-top:3em}
+.word{transition:color .16s}.awake .word{color:#aaa8a3}.awake h1 .word{color:var(--accent)}.awake .word.spoken{color:#e6e2da}.awake h1 .word.spoken{color:var(--accent)}.awake .word.current{color:#fff5db;text-shadow:0 0 12px #eac77c70}.awake .seekable{cursor:pointer}
+.status{font:12px/1.5 var(--ui);color:var(--muted);margin:8px 0 0}.status:empty{display:none}
+.follow{position:fixed;bottom:max(15px,env(safe-area-inset-bottom));right:20px;z-index:6;border:0;background:#121211ed;color:var(--accent);border-radius:30px;padding:9px 15px;font:12px var(--ui);cursor:pointer}.follow[hidden]{display:none}
+.labback{display:block;font:11px var(--ui);text-decoration:none;color:var(--muted);margin:40px 0 8px}
+body.awake.pinned{overflow:hidden}
+body.awake.pinned main{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);padding-bottom:0}
+body.awake.pinned .reading{height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;min-height:0;margin-top:0;padding:clamp(24px,3vw,40px) 0 30vh;mask-image:linear-gradient(to bottom,transparent,#000 18px,#000 calc(100% - 22px),transparent)}
+body.awake.pinned .reading::-webkit-scrollbar{display:none}
+@media(max-width:999px),(pointer:coarse){
+ main{width:min(780px,100%);padding:0 0 60px}
+ .stage{display:block}.frame{border-radius:0}.frame:after{background:linear-gradient(to bottom,transparent 88%,rgba(5,5,6,.32) 96%,#050506 100%)}
+ .intro{padding:18px clamp(16px,7.5vw,30px) 0}
+ .titleline{gap:7px}.titleline h1{font-size:clamp(34px,8.7vw,58px);line-height:.99}
+ .presence{width:clamp(76px,22vw,96px)}
+ .meta{margin-bottom:5px;letter-spacing:.075em}
+ .reading{width:100%;padding:0 clamp(16px,7.5vw,30px);margin:24px auto 0}
+ .deck{font-size:clamp(21px,5.8vw,29px);line-height:1.45;margin:0 0 32px}
+ .bodytext{font-size:clamp(17px,4.8vw,20px)}
+ body.awake.pinned main{padding-top:0}
+ body.awake.pinned .reading{padding:18px clamp(16px,7.5vw,30px) 25vh}
+}
+@media(min-width:701px) and (max-width:999px),(min-width:701px) and (pointer:coarse){.frame{width:min(100%,calc(100svh - 48px));margin:auto}.intro{padding-inline:30px}}
 @media(prefers-reduced-motion:reduce){.word{transition:none}.frame img{will-change:auto}}
 </style></head>
-<body><header><a href="../">← PAJDA LAB</a><span>EXPERIMENT / 002</span></header>
-<main id="page"><aside class="visual"><div class="frame" id="frame"><img id="art" alt=""></div><small>ILIZIJA · DREAM</small></aside><article class="reading"><div id="meta" class="meta"></div><div class="titleline" id="titleline"><button id="presence" class="presence" aria-label="Awaken Presence" aria-pressed="false" disabled><canvas id="orb" width="144" height="144" aria-hidden="true"></canvas></button><h1 id="title">The University of Light</h1></div><p class="hint">Touch Presence to listen. Touch again to pause.</p><p id="status" class="status" role="status">Preparing the original Signal…</p><p id="deck" class="deck"></p><div id="body" class="bodytext"></div><p id="credit" class="credit">— PAJDA</p></article></main>
+<body><main id="page"><section class="stage" id="stage"><div class="visual"><div class="frame" id="frame"><img id="art" alt=""></div></div><div class="intro" id="intro"><div class="titleline" id="titleline"><button id="presence" class="presence" aria-label="Awaken Presence" aria-pressed="false" disabled><canvas id="orb" width="144" height="144" aria-hidden="true"></canvas></button><div class="titlematter"><div id="meta" class="meta"></div><h1 id="title">The University of Light</h1></div></div><p id="status" class="status" role="status">Preparing the original Signal…</p><p id="deck" class="deck"></p></div></section><article class="reading" id="reading" aria-label="Signal text" tabindex="0"><div id="body" class="bodytext"></div><p id="credit" class="credit">— PAJDA</p><a class="labback" href="../">← PAJDA LAB / EXPERIMENT 002</a></article></main>
 <button id="follow" class="follow" hidden>Follow voice</button><audio id="audio" preload="auto" crossorigin="anonymous"></audio>
 <script>
 'use strict';
 const origin='https://ilizija.com',slug='ilizija-signal-2026-12-16-00-the-university-of-light';
 const $=id=>document.getElementById(id),audio=$('audio'),orb=$('orb'),art=$('art'),button=$('presence'),status=$('status'),follow=$('follow'),page=$('page');
-const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)'), mobile=matchMedia('(max-width:999px), (pointer:coarse)'),reading=$('reading'),stage=$('stage'),deck=$('deck');
+const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+const rgba=(c,a)=>'rgba('+c.join(',')+','+a+')';
+const primary=[234,199,124],secondary=[188,161,125],palette=[primary,mix(primary,secondary,.25),secondary,mix(primary,[255,255,255],.27)];
+function layout(){
+  const pinned=document.body.classList.contains('pinned'),offset=pinned?reading.scrollTop:window.scrollY;
+  if(mobile.matches&&deck.parentNode!==reading)reading.prepend(deck);
+  if(!mobile.matches&&deck.parentNode!==$('intro'))$('intro').append(deck);
+  // Keep the complete original square. On a short viewport, allow ordinary
+  // document scrolling rather than squeezing the artwork or hiding the text.
+  const canPin=awake&&stage.getBoundingClientRect().height+135<=window.innerHeight;
+  document.body.classList.toggle('pinned',canPin);
+  if(canPin&&!pinned){window.scrollTo(0,0);reading.scrollTop=Math.max(0,offset-stage.offsetHeight);}
+  if(!canPin&&pinned){window.scrollTo(0,offset+stage.offsetHeight);}
+}
+mobile.addEventListener('change',()=>{layout();tick(true)});
+window.addEventListener('resize',()=>{layout();tick(true)});
+document.fonts?.ready.then(()=>{layout();tick(true)});
+new ResizeObserver(()=>{if(awake)layout()}).observe(stage);
 const norm=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 let manifest=null, mapped=[], blocks=[], last=-1,lastBlock=null,awake=false,manual=false,ctx=null,analyser=null,wave=null,level=0,wake=null,ready=false,cues=[],scrollPending=false,frameId=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -30,7 +83,7 @@ function paragraph(el,value,role){
 }
 function seekable(b){b.el.classList.add('seekable');b.el.addEventListener('click',e=>{if(!awake||!manifest||b.first<0||getSelection()?.toString())return;const i=mapped.indexOf(e.target);const word=i>=0?i:b.first;manual=false;follow.hidden=true;audio.currentTime=manifest.words[word].time;tick(true);if(audio.paused)play()})}
 function render(post){
- $('meta').textContent=post.meta||'PAJDA SIGNAL · DREAM';$('title').textContent=post.title;
+ const meta=post.meta||'PAJDA SIGNAL · DREAM';const parts=meta.split(' · ');const label=document.createElement('strong');label.textContent=parts.shift()||'PAJDA SIGNAL';$('meta').replaceChildren(label,document.createTextNode(' · '+parts.join(' · ')));$('title').textContent=post.title;
  art.src=localURL(post.image);art.alt=post.imageAlt||post.title;
  const title=paragraph($('title'),post.title,'title'),deck=paragraph($('deck'),post.sub||'','subtitle');
  const body=$('body');body.replaceChildren();
@@ -39,7 +92,7 @@ function render(post){
  const el=document.createElement(heading?'h2':'p');if(bold)el.style.fontWeight='bold';
  body.append(el);paragraph(el,raw.replace(/^#{1,6}\s+/,'').replace(/\*\*/g,'').replace(/\n/g,' '),'body');
  }
- return {title,deck};
+ layout();return {title,deck};
 }
 function bindTiming(m){
  if(!Array.isArray(m.words)||!Array.isArray(m.sections)||!Number.isFinite(m.duration)||!m.words.length)throw Error('Invalid timing manifest');
@@ -72,8 +125,14 @@ function camera(t){
 }
 function activeIndex(t){let lo=0,hi=manifest.words.length;while(lo<hi){const mid=(lo+hi)>>1;if(manifest.words[mid].time<=t)lo=mid+1;else hi=mid}return lo-1}
 function ensureVisible(el){
- if(manual||!awake||!el)return;const r=el.getBoundingClientRect(),mobile=innerWidth<=760,top=mobile?$('frame').getBoundingClientRect().bottom+20:innerHeight*.18,bottom=innerHeight*.76;
- if(r.top<top||r.bottom>bottom){const target=Math.max(top+18,innerHeight*(mobile?.48:.38));window.scrollTo({top:Math.max(0,scrollY+r.top-target),behavior:reduced.matches?'instant':'smooth'})}
+ if(manual||!awake||!el)return;
+ if(document.body.classList.contains('pinned')){
+   if(!reading.contains(el))return; // Fixed title and desktop quote never scroll.
+   const r=el.getBoundingClientRect(),pane=reading.getBoundingClientRect(),top=pane.top+18,bottom=pane.bottom-24;
+   if(r.top<top||r.bottom>bottom){const target=top+Math.min(42,Math.max(0,(bottom-top)*.16));reading.scrollTo({top:Math.max(0,reading.scrollTop+r.top-target),behavior:reduced.matches?'instant':'smooth'})}
+ }else{
+   const r=el.getBoundingClientRect();if(r.top<innerHeight*.14||r.bottom>innerHeight*.82)window.scrollTo({top:Math.max(0,scrollY+r.top-innerHeight*.25),behavior:reduced.matches?'instant':'smooth'});
+ }
 }
 function tick(force=false){
  if(!manifest||!awake)return;const i=activeIndex(audio.currentTime);
@@ -82,7 +141,7 @@ function tick(force=false){
  if(i<last||force){for(let j=0;j<mapped.length;j++){const n=mapped[j];if(n?.classList.contains('word'))n.classList.toggle('spoken',j<i)}}
  else{for(let j=Math.max(0,last);j<i;j++)if(mapped[j]?.classList.contains('word'))mapped[j].classList.add('spoken')}
  const current=mapped[i];if(current?.classList.contains('word')){current.classList.remove('spoken');current.classList.add('current')}
- const block=current?.closest('p,h1,h2,.meta');if(block&&(block!==lastBlock||force)){lastBlock=block;ensureVisible(block)}else if(current&&block&&block.getBoundingClientRect().height>innerHeight*.45)ensureVisible(current);
+ const block=current?.closest('p,h1,h2,.meta');if(block&&(block!==lastBlock||force)){lastBlock=block;ensureVisible(block)}else if(current&&block&&block.getBoundingClientRect().height>(document.body.classList.contains('pinned')?reading.clientHeight*.65:innerHeight*.45))ensureVisible(current);
  last=i;
  }
  camera(audio.currentTime);
@@ -91,29 +150,45 @@ function suspendFollow(){if(!awake||audio.paused)return;manual=true;follow.hidde
 window.addEventListener('wheel',suspendFollow,{passive:true});let touchY=null;window.addEventListener('touchstart',e=>{touchY=e.touches[0]?.clientY??null},{passive:true});window.addEventListener('touchmove',e=>{if(touchY!==null&&Math.abs((e.touches[0]?.clientY??touchY)-touchY)>10)suspendFollow()},{passive:true});
 window.addEventListener('keydown',e=>{if(['PageDown','PageUp','ArrowDown','ArrowUp','Home','End',' '].includes(e.key)&&!['BUTTON','INPUT','TEXTAREA'].includes(e.target.tagName))suspendFollow()});
 follow.onclick=()=>{manual=false;follow.hidden=true;tick(true)};
-function dock(){const r=$('titleline').getBoundingClientRect();button.classList.toggle('docked',awake&&(r.bottom<(innerWidth<=760?$('frame').getBoundingClientRect().bottom+8:12)))}
-window.addEventListener('scroll',()=>{if(!scrollPending){scrollPending=true;requestAnimationFrame(()=>{dock();scrollPending=false})}},{passive:true});
-window.addEventListener('resize',()=>{dock();camera(audio.currentTime)});
+function dock(){ /* Presence remains in the original title lockup. */ }
 async function keepAwake(){if(!navigator.wakeLock||document.visibilityState!=='visible'||audio.paused)return;try{wake=await navigator.wakeLock.request('screen');if(audio.paused){await wake.release();wake=null}}catch{}}
 function release(){if(wake){wake.release().catch(()=>{});wake=null}}
 document.addEventListener('visibilitychange',()=>{if(!audio.paused)keepAwake()});
 function initializeSound(){if(ctx)return;const AudioContext=window.AudioContext||window.webkitAudioContext;if(!AudioContext)return;try{ctx=new AudioContext();const source=ctx.createMediaElementSource(audio);analyser=ctx.createAnalyser();analyser.fftSize=256;wave=new Uint8Array(analyser.fftSize);source.connect(analyser);analyser.connect(ctx.destination)}catch{analyser=null}}
 async function play(){
  if(!ready)return;initializeSound();if(ctx)ctx.resume().catch(()=>{});if(audio.ended)audio.currentTime=0;
- awake=true;page.classList.add('awake');document.body.classList.add('awake');manual=false;follow.hidden=true;
+ awake=true;page.classList.add('awake');document.body.classList.add('awake');layout();manual=false;follow.hidden=true;
  try{await audio.play();status.textContent='';dock();tick(true)}catch(e){status.textContent='Playback could not start. Touch Presence to retry.';button.setAttribute('aria-label','Retry Presence')}
 }
 button.onclick=()=>audio.paused?play():audio.pause();
 audio.addEventListener('playing',()=>{button.setAttribute('aria-pressed','true');button.setAttribute('aria-label','Pause Presence');status.textContent='';keepAwake()});
 audio.addEventListener('pause',()=>{button.setAttribute('aria-pressed','false');button.setAttribute('aria-label','Resume Presence');release()});
 audio.addEventListener('waiting',()=>{if(!audio.paused)status.textContent='Buffering narration…'});
-audio.addEventListener('ended',()=>{release();awake=false;page.classList.remove('awake');document.body.classList.remove('awake');button.classList.remove('docked');button.setAttribute('aria-label','Replay Presence');follow.hidden=true;camera(0);for(const n of mapped)n?.classList.remove('current','spoken');last=-1;lastBlock=null});
+audio.addEventListener('ended',()=>{release();awake=false;page.classList.remove('awake');document.body.classList.remove('awake');layout();button.setAttribute('aria-label','Replay Presence');follow.hidden=true;camera(0);for(const n of mapped)n?.classList.remove('current','spoken');last=-1;lastBlock=null});
 audio.addEventListener('error',()=>{status.textContent='Prepared recording could not be loaded.';button.setAttribute('aria-label','Retry Presence')});
 audio.addEventListener('seeked',()=>tick(true));
+// Compact adaptation of the production Presence particle projection:
+// actual 3D depth, perspective, selective radial rays and an audio-driven core.
+const points=Array.from({length:128},(_,i)=>{const y=1-2*(i+.5)/128,r=Math.sqrt(1-y*y),a=i*Math.PI*(3-Math.sqrt(5));return{x:r*Math.cos(a),y,z:r*Math.sin(a),phase:i*1.618,color:palette[i%4]}});
+let tilt=.25,angle=.4,bank=.08,lastDraw=0,peak=0,press=-Infinity;
+button.addEventListener('pointerdown',()=>{press=performance.now()});
 function draw(t){
- const g=orb.getContext('2d');g.clearRect(0,0,144,144);let energy=0;if(analyser&&!audio.paused){analyser.getByteTimeDomainData(wave);for(const v of wave)energy+=((v-128)/128)**2;energy=Math.sqrt(energy/wave.length)}level+=(clamp(energy*5,0,1)-level)*.12;
- const angle=reduced.matches?0:t*.00025,cs=Math.cos(angle),sn=Math.sin(angle);
- for(let i=0;i<180;i++){const y=1-2*(i+.5)/180,r=Math.sqrt(1-y*y),a=i*2.39996323,x=r*Math.cos(a),z=r*Math.sin(a),xx=x*cs-z*sn,zz=x*sn+z*cs,rad=48+level*10*(.5+.5*Math.sin(i*5+t*.009));g.fillStyle='rgba(234,199,124,'+(.28+.65*(zz+1)/2)+')';g.beginPath();g.arc(72+xx*rad,72+y*rad,1.4+1.2*(zz+1)/2+level*.5,0,Math.PI*2);g.fill()}
+ const dt=lastDraw?Math.min((t-lastDraw)/1000,.05):0;lastDraw=t;
+ const rect=orb.getBoundingClientRect(),size=rect.width||76,dpr=Math.min(3,devicePixelRatio||1),pixels=Math.round(size*dpr);
+ if(orb.width!==pixels||orb.height!==pixels)orb.width=orb.height=pixels;
+ const g=orb.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,size,size);
+ let energy=0;if(analyser&&!audio.paused){analyser.getByteTimeDomainData(wave);for(const v of wave)energy+=((v-128)/128)**2;energy=Math.sqrt(energy/wave.length)}
+ const target=clamp(energy*5.6,0,1);level+=(target-level)*(1-Math.exp(-dt*(target>level?22:6)));peak=Math.max(level,peak*Math.exp(-dt*3.1));
+ const touch=reduced.matches?0:Math.exp(-Math.pow((t-press-95)/150,2));
+ if(!reduced.matches){angle+=dt*(.27+level*.8);tilt+=dt*(.12+level*.28);bank+=dt*.075}
+ const cx=size/2,cy=size/2,radius=size*.29,c=Math.cos(angle),s=Math.sin(angle),cp=Math.cos(tilt),sp=Math.sin(tilt),cr=Math.cos(bank),sr=Math.sin(bank),strength=reduced.matches?0:peak;
+ const projected=points.map(p=>{const x0=c*p.x+s*p.z,z0=-s*p.x+c*p.z,y0=cp*p.y-sp*z0,z=sp*p.y+cp*z0,x=cr*x0-sr*y0,y=sr*x0+cr*y0,depth=(z+1)/2,perspective=1/(1-z*.16);
+ const select=Math.pow(Math.max(0,Math.sin(p.phase+t*.003)),3),extension=radius*Math.min(.64,strength*(.1+.55*select)+touch*(.14+.28*Math.abs(Math.sin(p.phase))));
+ return{...p,depth,x:cx+x*(radius+extension)*perspective,y:cy+y*(radius+extension)*perspective,rx:cx+x*radius*.46*perspective,ry:cy+y*radius*.46*perspective,extension}}).sort((a,b)=>a.depth-b.depth);
+ const light=g.createRadialGradient(cx,cy,0,cx,cy,radius*1.8);light.addColorStop(0,rgba(primary,.075+strength*.20+touch*.23));light.addColorStop(1,rgba(primary,0));g.fillStyle=light;g.fillRect(0,0,size,size);
+ for(const p of projected){const alpha=.32+.63*p.depth;
+ if(p.extension>.5){g.beginPath();g.moveTo(p.rx,p.ry);g.lineTo(p.x,p.y);g.strokeStyle=rgba(p.color,alpha*.66);g.lineWidth=Math.max(.55,size*.012);g.stroke()}
+ g.beginPath();g.arc(p.x,p.y,size*(.011+.009*p.depth),0,Math.PI*2);g.fillStyle=rgba(mix(p.color,[255,255,255],.06+.18*p.depth),alpha);g.fill()}
  if(!audio.paused)tick();frameId=requestAnimationFrame(draw)
 }
 async function init(){
