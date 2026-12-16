@@ -233,6 +233,18 @@ body.desktop-morph.mobile-fixed .reading{opacity:1}
 body.awake .reading[data-at-start="true"],
 body.mobile-morph.mobile-fixed .reading[data-at-start="true"],
 body.desktop-morph.mobile-fixed .reading[data-at-start="true"]{mask-image:linear-gradient(to bottom,#000 0%,#000 calc(100% - 30px),transparent 100%);-webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 calc(100% - 30px),transparent 100%)}
+
+/* The return is the optical reverse of awakening: no ink reset or flash.
+   Unread words brighten continuously while the current accent dissolves. */
+body.returning.awake .reading .word,
+body.returning.mobile-morph.mobile-fixed .reading .word,
+body.returning.desktop-morph.mobile-fixed .reading .word{opacity:calc(.14 + .86 * var(--return-ink,0));color:inherit;transition:none;text-shadow:none}
+body.returning.awake .reading .word.spoken,
+body.returning.mobile-morph.mobile-fixed .reading .word.spoken,
+body.returning.desktop-morph.mobile-fixed .reading .word.spoken{opacity:1;color:inherit;transition:none}
+body.returning.awake .reading .word.current,
+body.returning.mobile-morph.mobile-fixed .reading .word.current,
+body.returning.desktop-morph.mobile-fixed .reading .word.current{opacity:1;color:color-mix(in srgb,var(--spoken-light,#f4e4c0),currentColor calc(var(--return-ink,0) * 100%));transition:none}
 </style></head>
 <body><main id="page"><section class="stage" id="stage"><div class="visual"><div class="frame" id="frame"><img id="art" alt=""></div></div><div class="intro" id="intro"><div class="titleline" id="titleline"><button id="presence" class="presence" aria-label="Awaken Presence" aria-pressed="false" disabled><canvas id="orb" width="144" height="144" aria-hidden="true"></canvas></button><div class="titlematter"><div id="meta" class="meta"></div><h1 id="title">The University of Light</h1></div></div><div id="controls" aria-label="Narration controls"><button id="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg></button><input id="seek" type="range" min="0" max="1" step=".05" value="0" aria-label="Playback position"><button id="share" type="button" aria-label="Share article"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6.7 10.8 10-5.3M6.7 13.2l10 5.3"/><circle cx="4.5" cy="12" r="1.65" fill="currentColor" stroke="none"/><circle cx="19" cy="4.5" r="1.65" fill="currentColor" stroke="none"/><circle cx="19" cy="19.5" r="1.65" fill="currentColor" stroke="none"/></svg></button><span id="toast" role="status"></span></div><p id="status" class="status" role="status">Preparing the original Signal…</p><p id="deck" class="deck"></p></div></section><article class="reading" id="reading" aria-label="Signal text" tabindex="0"><div id="body" class="bodytext"></div><p id="credit" class="credit">— PAJDA</p><a class="labback" href="../">← PAJDA LAB / EXPERIMENT 002</a></article></main>
 <button id="follow" class="follow" hidden>Follow voice</button><audio id="audio" preload="auto" crossorigin="anonymous"></audio>
@@ -463,10 +475,18 @@ function exitMobile(){
  if(!awake||morph.busy)return;
  ++morph.epoch;morph.busy=true;audio.pause();audio.muted=false;awake=false;follow.hidden=true;
  const startScroll=reading.scrollTop,startTime=audio.currentTime;
- // Reset the text within its existing scrolling region as the artwork expands.
- for(const n of mapped)n?.classList.remove('current','spoken');last=-1;lastBlock=null;
- morphTo(0,ease=>{reading.scrollTop=startScroll*(1-ease)},()=>{
+ // Preserve the spoken/unspoken ink states at the start of the return.
+ // Interpolate each state toward normal editorial ink as the square expands.
+ document.body.classList.add('returning');
+ document.body.style.setProperty('--return-ink','0');
+ morphTo(0,ease=>{
+  reading.scrollTop=startScroll*(1-ease);
+  document.body.style.setProperty('--return-ink',String(ease));
+ },()=>{
   reading.scrollTop=0;audio.currentTime=0;updateControls();
+  for(const n of mapped)n?.classList.remove('current','spoken');last=-1;lastBlock=null;
+  document.body.classList.remove('returning');
+  document.body.style.removeProperty('--return-ink');
   page.classList.remove('awake');document.body.classList.remove('awake','mobile-fixed','mobile-morph','desktop-morph');
   for(const v of ['--art-height','--control-height','--control-alpha','--control-visibility','--control-events','--entry-ink'])document.body.style.removeProperty(v);
   morph.active=false;morph.busy=false;layout();art.style.transform='none';art.style.transformOrigin='50% 50%';art.style.objectPosition='50% 50%';
