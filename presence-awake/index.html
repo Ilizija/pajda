@@ -210,6 +210,18 @@ body.awake .frame:after{background:linear-gradient(to bottom,transparent 85%,#00
  body.desktop-morph.mobile-fixed main{row-gap:var(--listening-gap)}
  body.desktop-morph.mobile-fixed .reading{padding-top:0;mask-image:linear-gradient(to bottom,transparent 0px,#000 42px,#000 calc(100% - 30px),transparent 100%);-webkit-mask-image:linear-gradient(to bottom,transparent 0px,#000 42px,#000 calc(100% - 30px),transparent 100%)}
 }
+
+/* Narration light: unread words recede into the perceptual opposite;
+   spoken words retain the artwork's accent; the current word shines. */
+body.awake .reading .word,
+body.mobile-morph.mobile-fixed .reading .word,
+body.desktop-morph.mobile-fixed .reading .word{color:var(--unrevealed,#454e67);text-shadow:none}
+body.awake .reading .word.spoken,
+body.mobile-morph.mobile-fixed .reading .word.spoken,
+body.desktop-morph.mobile-fixed .reading .word.spoken{color:var(--accent);text-shadow:none}
+body.awake .reading .word.current,
+body.mobile-morph.mobile-fixed .reading .word.current,
+body.desktop-morph.mobile-fixed .reading .word.current{color:var(--accent);text-shadow:0 0 9px var(--accent),0 0 20px #eac77c50}
 </style></head>
 <body><main id="page"><section class="stage" id="stage"><div class="visual"><div class="frame" id="frame"><img id="art" alt=""></div></div><div class="intro" id="intro"><div class="titleline" id="titleline"><button id="presence" class="presence" aria-label="Awaken Presence" aria-pressed="false" disabled><canvas id="orb" width="144" height="144" aria-hidden="true"></canvas></button><div class="titlematter"><div id="meta" class="meta"></div><h1 id="title">The University of Light</h1></div></div><div id="controls" aria-label="Narration controls"><button id="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg></button><input id="seek" type="range" min="0" max="1" step=".05" value="0" aria-label="Playback position"><button id="share" type="button" aria-label="Share article"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6.7 10.8 10-5.3M6.7 13.2l10 5.3"/><circle cx="4.5" cy="12" r="1.65" fill="currentColor" stroke="none"/><circle cx="19" cy="4.5" r="1.65" fill="currentColor" stroke="none"/><circle cx="19" cy="19.5" r="1.65" fill="currentColor" stroke="none"/></svg></button><span id="toast" role="status"></span></div><p id="status" class="status" role="status">Preparing the original Signal…</p><p id="deck" class="deck"></p></div></section><article class="reading" id="reading" aria-label="Signal text" tabindex="0"><div id="body" class="bodytext"></div><p id="credit" class="credit">— PAJDA</p><a class="labback" href="../">← PAJDA LAB / EXPERIMENT 002</a></article></main>
 <button id="follow" class="follow" hidden>Follow voice</button><audio id="audio" preload="auto" crossorigin="anonymous"></audio>
@@ -244,6 +256,7 @@ function opponentColor(rgb){
  return rgb.slice();
 }
 const inactivePalette=palette.map(opponentColor),inactivePrimary=opponentColor(primary);
+document.documentElement.style.setProperty('--unrevealed',rgba(mix(inactivePrimary,[0,0,0],.60),1));
 function layout(){
   if((awake||mobile.matches||desktopOnly.matches)&&deck.parentNode!==reading)reading.prepend(deck);
   if(!awake&&!mobile.matches&&!desktopOnly.matches&&deck.parentNode!==$('intro'))$('intro').append(deck);
