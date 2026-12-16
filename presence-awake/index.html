@@ -92,6 +92,47 @@ body.awake .reading .credit{margin:1.5em 0}
  #titleline{view-transition-name:signal-title}
 }
 @media(prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:0s!important}}
+
+/* Mobile only: contract the actual artwork box, never crossfade to another page.
+   The title lockup, type sizes, horizontal measures and image stay the same. */
+@media(max-width:700px) and (pointer:coarse),(max-width:600px){
+ body.mobile-morph main{width:min(780px,100%);padding:0 0 60px;display:block;height:auto;overflow:visible}
+ body.mobile-morph .stage{width:100%;display:block;margin:0}
+ body.mobile-morph .visual{width:100%}
+ body.mobile-morph .frame{width:100%;height:var(--art-height,100vw);min-height:0;max-height:none;aspect-ratio:auto;border-radius:0;margin:0;overflow:hidden}
+ body.mobile-morph .frame img{position:absolute;inset:0 auto auto 0;width:100%;height:auto;aspect-ratio:1;object-fit:contain;transform-origin:50% 50%;will-change:transform}
+ body.mobile-morph .frame:after{background:linear-gradient(to bottom,transparent 82%,rgba(5,5,6,.32) 96%,#050506 100%);box-shadow:none}
+ body.mobile-morph .intro{padding:18px clamp(16px,7.5vw,30px) 0;margin:0;position:relative}
+ body.mobile-morph .titleline{width:100%;max-width:none;margin:0;align-items:flex-start;gap:7px}
+ body.mobile-morph .titlematter{min-width:0;flex:1;text-align:left}
+ body.mobile-morph .titleline h1{font:400 clamp(34px,8.7vw,58px)/.99 var(--display);letter-spacing:-.045em;text-wrap:balance}
+ body.mobile-morph .presence{width:clamp(76px,22vw,96px);transform:translate(-19%,-15%)}
+ body.mobile-morph .meta{font:600 10px/1.35 var(--ui);margin:0 0 5px;letter-spacing:.075em}
+ body.mobile-morph .status{text-align:left;margin:0;font-size:11px}
+ body.mobile-morph #controls{display:flex;align-items:center;gap:12px;width:min(100%,520px);height:var(--control-height,0px);margin:0 auto;padding:0 3px;opacity:var(--control-alpha,0);overflow:hidden;visibility:var(--control-visibility,hidden);pointer-events:var(--control-events,none)}
+ body.mobile-morph #controls button{height:44px;width:44px;flex:none}
+ body.mobile-morph #toast{bottom:44px}
+ body.mobile-morph .reading{width:100%;height:auto;min-height:0;overflow:visible;margin:24px auto 0;padding:0 clamp(16px,7.5vw,30px);text-align:left;mask-image:none}
+ body.mobile-morph .reading::before,body.mobile-morph .reading::after{content:none;display:none;height:0}
+ body.mobile-morph .reading .deck{font:400 clamp(21px,5.8vw,29px)/1.45 var(--display);letter-spacing:normal;color:#aaa8a3;margin:0 0 32px}
+ body.mobile-morph .reading .bodytext{font:400 clamp(17px,4.8vw,20px)/1.7 var(--reading);letter-spacing:normal;color:#e6e2da}
+ body.mobile-morph .reading .bodytext p{margin:0 0 1.15em}
+ body.mobile-morph .reading h2{font:600 15px/1.35 var(--ui);letter-spacing:.11em;margin:3.6em 0 1.1em}
+ body.mobile-morph .reading .credit{font:italic 400 clamp(17px,4.8vw,20px)/1.7 var(--reading);letter-spacing:normal;color:var(--muted);margin-top:3em}
+ body.mobile-morph.mobile-fixed{overflow:hidden}
+ body.mobile-morph.mobile-fixed main{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);padding:0;overflow:hidden}
+ body.mobile-morph.mobile-fixed .reading{height:100%;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;margin:0 auto;padding:24px clamp(16px,7.5vw,30px) 0;mask-image:linear-gradient(to bottom,transparent,#000 18px,#000 calc(100% - 24px),transparent)}
+ body.mobile-morph.mobile-fixed .reading::after{content:"";display:block;height:50dvh}
+ body.mobile-morph.mobile-fixed .reading::-webkit-scrollbar{display:none}
+ body.mobile-morph.mobile-fixed .reading .labback{display:none}
+ body.mobile-morph.mobile-fixed .reading .word{color:#aaa8a3}
+ body.mobile-morph.mobile-fixed .reading .word.spoken{color:#e6e2da}
+ body.mobile-morph.mobile-fixed .reading .word.current{color:#fff4da;text-shadow:0 0 12px #eac77c45}
+ body.mobile-morph:not(.mobile-fixed) .reading .word{color:inherit;text-shadow:none}
+ body.mobile-morph h1 .word{color:inherit;text-shadow:none}
+ body.mobile-morph .labback{display:none}
+ #frame,#titleline{view-transition-name:none}
+}
 </style></head>
 <body><main id="page"><section class="stage" id="stage"><div class="visual"><div class="frame" id="frame"><img id="art" alt=""></div></div><div class="intro" id="intro"><div class="titleline" id="titleline"><button id="presence" class="presence" aria-label="Awaken Presence" aria-pressed="false" disabled><canvas id="orb" width="144" height="144" aria-hidden="true"></canvas></button><div class="titlematter"><div id="meta" class="meta"></div><h1 id="title">The University of Light</h1></div></div><div id="controls" aria-label="Narration controls"><button id="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg></button><input id="seek" type="range" min="0" max="1" step=".05" value="0" aria-label="Playback position"><button id="share" type="button" aria-label="Share article"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6.7 10.8 10-5.3M6.7 13.2l10 5.3"/><circle cx="4.5" cy="12" r="1.65" fill="currentColor" stroke="none"/><circle cx="19" cy="4.5" r="1.65" fill="currentColor" stroke="none"/><circle cx="19" cy="19.5" r="1.65" fill="currentColor" stroke="none"/></svg></button><span id="toast" role="status"></span></div><p id="status" class="status" role="status">Preparing the original Signal…</p><p id="deck" class="deck"></p></div></section><article class="reading" id="reading" aria-label="Signal text" tabindex="0"><div id="body" class="bodytext"></div><p id="credit" class="credit">— PAJDA</p><a class="labback" href="../">← PAJDA LAB / EXPERIMENT 002</a></article></main>
 <button id="follow" class="follow" hidden>Follow voice</button><audio id="audio" preload="auto" crossorigin="anonymous"></audio>
@@ -100,6 +141,8 @@ body.awake .reading .credit{margin:1.5em 0}
 const origin='https://ilizija.com',slug='ilizija-signal-2026-12-16-00-the-university-of-light';
 const $=id=>document.getElementById(id),audio=$('audio'),orb=$('orb'),art=$('art'),button=$('presence'),status=$('status'),follow=$('follow'),page=$('page');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)'), mobile=matchMedia('(max-width:999px), (pointer:coarse)'),reading=$('reading'),stage=$('stage'),deck=$('deck');
+const mobileOnly=matchMedia('(max-width:700px) and (pointer:coarse), (max-width:600px)');
+const morph={active:false,busy:false,progress:0,width:0,target:0,frame:0,epoch:0};
 const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
 const rgba=(c,a)=>'rgba('+c.join(',')+','+a+')';
 const primary=[234,199,124],secondary=[188,161,125],palette=[primary,mix(primary,secondary,.25),secondary,mix(primary,[255,255,255],.27)];
@@ -156,6 +199,10 @@ function bindTiming(m){
 // The first and last framing are the whole visible composition of the listening window.
 const shots=[[1,.50,.42],[1.18,.40,.40],[1.30,.63,.46],[1.13,.58,.35],[1.25,.35,.52],[1,.50,.42]];
 function camera(t){
+ if(morph.active){
+ if(!morph.busy)paintMobile(morph.progress,t);
+ return;
+ }
  if(!awake||reduced.matches){art.style.transform='none';art.style.objectPosition='50% 42%';return}
  const duration=manifest?.duration||1,progress=clamp(t/duration,0,1)*(shots.length-1),i=Math.min(shots.length-2,Math.floor(progress)),f=progress-i,ease=f*f*(3-2*f),a=shots[i],b=shots[i+1],lerp=k=>a[k]+(b[k]-a[k])*ease;
  art.style.transformOrigin=(lerp(1)*100)+'% '+(lerp(2)*100)+'%';
@@ -164,13 +211,13 @@ function camera(t){
 }
 function activeIndex(t){let lo=0,hi=manifest.words.length;while(lo<hi){const mid=(lo+hi)>>1;if(manifest.words[mid].time<=t)lo=mid+1;else hi=mid}return lo-1}
 function ensureVisible(el){
- if(manual||!awake||!el||!reading.contains(el))return;
+ if(manual||!awake||morph.busy||!el||!reading.contains(el))return;
  const r=el.getBoundingClientRect(),pane=reading.getBoundingClientRect(),center=pane.top+pane.height*.5;
  const target=reading.scrollTop+r.top+r.height*.5-center;
  if(Math.abs(target-reading.scrollTop)>12)reading.scrollTo({top:Math.max(0,target),behavior:reduced.matches?'instant':'smooth'});
 }
 function tick(force=false){
- if(!manifest||!awake)return;const i=activeIndex(audio.currentTime);
+ if(!manifest||!awake||morph.busy)return;const i=activeIndex(audio.currentTime);
  if(i!==last||force){
  if(last>=0)mapped[last]?.classList.remove('current');
  if(i<last||force){for(let j=0;j<mapped.length;j++){const n=mapped[j];if(n?.classList.contains('word'))n.classList.toggle('spoken',j<i)}}
@@ -207,12 +254,14 @@ function transformPage(change){
  change();
 }
 function enter(){
+ if(mobileOnly.matches||morph.active){enterMobile();return}
  if(!ready||awake)return;
  savedScroll=window.scrollY;awake=true;manual=false;follow.hidden=true;
  transformPage(()=>{page.classList.add('awake');document.body.classList.add('awake');layout();window.scrollTo(0,0);reading.scrollTop=0;button.setAttribute('aria-pressed','true');button.setAttribute('aria-label','Return to reading');tick(true)});
  play();
 }
 function exit(){
+ if(morph.active){exitMobile();return}
  if(!awake)return;
  const active=mapped[activeIndex(audio.currentTime)]?.closest('p,h2');
  audio.pause();awake=false;follow.hidden=true;
@@ -220,18 +269,86 @@ function exit(){
  if(active&&reading.contains(active))active.scrollIntoView({block:'center',behavior:'instant'});else window.scrollTo(0,savedScroll);});
 }
 async function play(){
- if(!ready||!awake)return;initializeSound();if(ctx)ctx.resume().catch(()=>{});if(audio.ended)audio.currentTime=0;manual=false;follow.hidden=true;
+ if(!ready||!awake||morph.busy)return;initializeSound();if(ctx)ctx.resume().catch(()=>{});if(audio.ended)audio.currentTime=0;manual=false;follow.hidden=true;
  try{await audio.play();status.textContent='';tick(true)}catch(e){status.textContent='Playback could not start. Tap play to retry.';updateControls()}
 }
-button.onclick=()=>awake?exit():enter();
+
+/* One continuous geometry. Artwork retains its original square pixel plane.
+   Only the clipping window changes height; no object-fit reflow or snapshot.
+   A small center zoom on entry becomes a slow full-duration zoom-out. */
+function measureMobile(){
+ morph.width=$('frame').getBoundingClientRect().width||Math.min(innerWidth,780);
+ const height=window.visualViewport?.height||innerHeight;
+ morph.target=Math.max(74,Math.min(morph.width,height*.29,Math.max(74,height-310)));
+}
+function paintMobile(p,t=0){
+ const root=document.body,full=morph.width,height=full+(morph.target-full)*p;
+ const controls=clamp((p-.33)/.67,0,1),fade=controls*controls*(3-2*controls);
+ root.style.setProperty('--art-height',height.toFixed(2)+'px');
+ root.style.setProperty('--control-height',(44*fade).toFixed(2)+'px');
+ root.style.setProperty('--control-alpha',String(fade));
+ root.style.setProperty('--control-visibility',p>.33?'visible':'hidden');
+ root.style.setProperty('--control-events',!morph.busy&&p>.99?'auto':'none');
+ const progress=clamp(t/(manifest?.duration||1),0,1);
+ // Never enlarge the source more than 12%; the crop itself is not a zoom.
+ const zoom=reduced.matches?1:1+.12*p*(1-progress);
+ const centerShift=(height-full)*.5*p;
+ art.style.transform='translate3d(0,'+centerShift.toFixed(2)+'px,0) scale('+zoom.toFixed(4)+')';
+ art.style.objectPosition='50% 50%';
+}
+function morphTo(target,during,done,startingTime=0){
+ cancelAnimationFrame(morph.frame);const from=morph.progress,start=performance.now(),duration=reduced.matches?0:target===1?1050:920;
+ function step(now){
+  const f=duration?clamp((now-start)/duration,0,1):1;
+  const ease=f*f*(3-2*f);morph.progress=from+(target-from)*ease;
+  paintMobile(morph.progress,startingTime);during?.(ease);
+  if(f<1)morph.frame=requestAnimationFrame(step);else{morph.frame=0;done()}
+ }
+ morph.frame=requestAnimationFrame(step);
+}
+function enterMobile(){
+ if(!ready||awake||morph.busy)return;
+ const epoch=++morph.epoch;awake=true;morph.active=true;morph.busy=true;morph.progress=0;manual=false;follow.hidden=true;
+ measureMobile();const startScroll=window.scrollY;document.body.classList.add('mobile-morph');
+ button.setAttribute('aria-pressed','true');button.setAttribute('aria-label','Return to reading');
+ paintMobile(0);initializeSound();if(ctx)ctx.resume().catch(()=>{});
+ // Unlock the same recording with the original tap, without allowing the
+ // spoken credit to advance audibly during the visual transition.
+ audio.muted=true;audio.currentTime=0;
+ const primed=audio.play().then(()=>{audio.pause();audio.currentTime=0}).catch(()=>{});
+ morphTo(1,ease=>window.scrollTo(0,startScroll*(1-ease)),()=>{
+  if(epoch!==morph.epoch)return;
+  document.body.classList.add('awake','mobile-fixed');page.classList.add('awake');layout();window.scrollTo(0,0);reading.scrollTop=0;
+  paintMobile(1,0);last=-1;lastBlock=null;
+  // Wait for the unlocking play/pause to settle before starting at zero.
+  primed.then(()=>{if(epoch!==morph.epoch||!awake)return;morph.busy=false;paintMobile(1,0);audio.muted=false;audio.currentTime=0;play();tick(true)});
+ });
+}
+function exitMobile(){
+ if(!awake||morph.busy)return;
+ ++morph.epoch;morph.busy=true;audio.pause();audio.muted=false;awake=false;follow.hidden=true;
+ const startScroll=reading.scrollTop,startTime=audio.currentTime;
+ // Reset the text within its existing scrolling region as the artwork expands.
+ for(const n of mapped)n?.classList.remove('current','spoken');last=-1;lastBlock=null;
+ morphTo(0,ease=>{reading.scrollTop=startScroll*(1-ease)},()=>{
+  reading.scrollTop=0;audio.currentTime=0;updateControls();
+  page.classList.remove('awake');document.body.classList.remove('awake','mobile-fixed','mobile-morph');
+  for(const v of ['--art-height','--control-height','--control-alpha','--control-visibility','--control-events'])document.body.style.removeProperty(v);
+  morph.active=false;morph.busy=false;layout();art.style.transform='none';art.style.objectPosition='50% 50%';
+  button.setAttribute('aria-pressed','false');button.setAttribute('aria-label','Awaken Presence');window.scrollTo(0,0);
+ },startTime);
+}
+window.addEventListener('resize',()=>{if(morph.active){measureMobile();paintMobile(morph.progress,audio.currentTime)}});
+
+button.onclick=()=>{if(!morph.busy)awake?exit():enter()};
 playControl.onclick=()=>audio.paused?play():audio.pause();
 seek.addEventListener('pointerdown',()=>{dragging=true});
 seek.addEventListener('input',()=>{audio.currentTime=Number(seek.value);manual=false;follow.hidden=true;tick(true);updateControls()});
 for(const event of ['change','pointerup','pointercancel','blur'])seek.addEventListener(event,()=>{dragging=false;updateControls()});
 $('share').onclick=async()=>{const url=origin+'/blog/'+slug;try{if(navigator.share){await navigator.share({title:$('title').textContent,url});return}await navigator.clipboard.writeText(url);toast.textContent='Link copied'}catch(e){if(e.name==='AbortError')return;const field=document.createElement('textarea');field.value=url;field.style.cssText='position:fixed;opacity:0';document.body.append(field);field.select();let ok=false;try{ok=document.execCommand('copy')}catch{}field.remove();toast.textContent=ok?'Link copied':'Unable to copy link'}clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.textContent='',1800)};
-audio.addEventListener('playing',()=>{status.textContent='';updateControls();keepAwake()});
+audio.addEventListener('playing',()=>{if(morph.busy)return;status.textContent='';updateControls();keepAwake()});
 audio.addEventListener('pause',()=>{updateControls();release()});
-audio.addEventListener('waiting',()=>{if(!audio.paused)status.textContent='Buffering narration…'});
+audio.addEventListener('waiting',()=>{if(!audio.paused&&!morph.busy)status.textContent='Buffering narration…'});
 audio.addEventListener('ended',()=>{release();updateControls();tick(true)});
 audio.addEventListener('error',()=>{status.textContent='Prepared recording could not be loaded.';updateControls()});
 audio.addEventListener('seeked',()=>tick(true));
@@ -259,7 +376,7 @@ function draw(t){
  for(const p of projected){const alpha=.32+.63*p.depth;
  if(p.extension>.5){g.beginPath();g.moveTo(p.rx,p.ry);g.lineTo(p.x,p.y);g.strokeStyle=rgba(p.color,alpha*.66);g.lineWidth=Math.max(.55,size*.012);g.stroke()}
  g.beginPath();g.arc(p.x,p.y,size*(.011+.009*p.depth),0,Math.PI*2);g.fillStyle=rgba(mix(p.color,[255,255,255],.06+.18*p.depth),alpha);g.fill()}
- if(!audio.paused&&awake)tick();frameId=requestAnimationFrame(draw)
+ if(!audio.paused&&awake&&!morph.busy)tick();frameId=requestAnimationFrame(draw)
 }
 async function init(){
  try{const post=await get('/api/signal-reader/'+slug);if(post.slug!==slug||!post.narration?.variants?.length||post.narration.sourceSha256!==post.sourceSha256)throw Error('Prepared narration not available for this Signal');
