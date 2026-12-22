@@ -41,6 +41,11 @@ main{padding-top:max(8px,env(safe-area-inset-top));height:100dvh;min-height:0;ba
 /* Vesica: a precisely circular lens, responsive to the actual screen. */
 #horizon{flex-basis:clamp(138px,23vh,210px);isolation:isolate;overflow:visible}#orbit{position:absolute;inset:0;width:100%;height:100%;z-index:0;overflow:visible}#sunDisc{z-index:3}#moonSphere{z-index:2}#orbit text{font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}
 @media(min-width:700px){#horizon{flex-basis:clamp(170px,27vh,260px)}}@media(max-height:600px){#horizon{flex-basis:125px}}
+/* Light is the instrument; the skyline is only one living edge. */
+#horizon{flex-basis:clamp(124px,21vh,210px)}#sunDisc{transition:left .8s ease,top .8s ease,opacity .5s ease}#moonSphere{transition:left .8s ease,top .8s ease,opacity .5s ease}
+.orbitSpark{animation:orbitTwinkle 5s ease-in-out infinite alternate}@keyframes orbitTwinkle{from{opacity:calc(var(--spark)*.56)}to{opacity:var(--spark)}}
+@media(max-height:600px){#horizon{flex-basis:108px}}
+@media(prefers-reduced-motion:reduce){.orbitSpark{animation:none}#sunDisc,#moonSphere{transition:none}}
 </style><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><main><header class="timeHead"><div><h2 id="place">Banja Luka</h2><div id="celestialMeta"></div></div><div id="geoMeta"></div><span id="gpsState" class="muted"></span></header><div id="horizon" aria-label="Selected local solar day"><svg id="orbit" viewBox="0 0 600 100" preserveAspectRatio="none" role="img" aria-label="Daylight and night, sun and moon altitude through the selected local day"></svg><div id="sunDisc" aria-hidden="true" hidden></div><canvas id="moonSphere" width="72" height="72" aria-label="Calculated lunar illumination"></canvas></div><section id="forecast"><div class="rangeCaption"><div id="rangeTitle" aria-live="polite"></div><span id="rangeSummary"></span></div><div class="atmosphere"><div id="weatherSignals" aria-label="Selected forecast conditions"></div><div id="chart"></div></div><div class="groundInstrument"><div id="humanSignals" aria-label="Weather and clothing guidance"></div><div id="hourDetail" aria-live="polite"></div></div></section><nav class="bottomDock" aria-label="Forecast navigation"><button id="prevRange" aria-label="Previous period">‹</button><div class="rangeToggle"><button data-range="day" aria-label="Day" aria-pressed="true">Day</button><button data-range="week" aria-label="Week" aria-pressed="false">7</button><button data-range="month" aria-label="16 days" aria-pressed="false">16</button></div><button id="nextRange" aria-label="Next period">›</button><button id="loc" aria-label="Use my GPS location" title="GPS">◎</button><button id="radarOpen" aria-label="Open radar" aria-haspopup="dialog" aria-controls="radarPanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 18 5"/></svg></button><button id="searchOpen" aria-label="Search location" aria-expanded="false">⌕</button><button id="infoOpen" aria-label="Information">ⓘ</button></nav><div id="waterField" hidden><svg id="waterSvg" viewBox="0 0 600 36" preserveAspectRatio="none" aria-label="Water forecast"></svg><div id="waterRead"></div></div><div hidden><span id="temp"></span><span id="condition"></span><div id="metrics"></div></div><div id="searchSheet" hidden><form id="search"><input id="query" placeholder="Find a place" aria-label="Find a place" required><button aria-label="Search location">⌕</button><button id="searchClose" type="button" aria-label="Close search">×</button></form><div id="results"></div></div><div id="legacyCelestial" hidden><div id="moon"></div><div id="sun"></div><p id="phase"></p><p id="season"></p></div><details class="uncertainty" id="infoPanel"><summary title="Sources and forecast uncertainty">ⓘ Information · Close</summary><p id="status" role="status" class="muted">Connecting to weather data…</p><div id="selectedExtra"></div><p id="placeSource"></p><p>Water: Open-Meteo Marine (wave model) / Copernicus GloFAS via Open-Meteo (river discharge). Local water names: OpenStreetMap contributors. Lunar texture: NASA SVS / LROC. Solar paths are altitude-versus-local-time, not physical orbits. Clothing guidance is illustrative, not an official warning.</p><p id="ensemble" class="muted">Loading model spread…</p><div class="skyKey"><span style="color:#a6a9bb">Cloud cover · %</span><span style="color:#55c6da">Rain · mm</span><span style="color:#e4edf9">Snow · cm</span><span style="color:#84c9d1">··· Precipitation chance · %</span><span style="color:#a3ca82">Wind / gust · km/h</span><span style="color:#b9a3c4">··· Pressure · hPa</span><span style="color:#efc18a">Temperature · °C</span></div><p id="rain" class="muted"></p><div id="hourTable" class="tableScroll"></div><p>Weather: <a href="https://open-meteo.com/">Open-Meteo</a> (free non-commercial endpoint) · Astronomy Engine. Weather values are model estimates. Radar is observed precipitation. Not an emergency alert service.</p></details></main><section id="radarPanel" hidden role="dialog" aria-modal="true" aria-labelledby="radarTitle"><div class="radarHead"><h2 id="radarTitle">Radar · observed precipitation</h2><button id="radarClose" aria-label="Close radar">×</button></div><div id="radarMap" aria-label="Weather radar map"></div><div id="radarControls"><button id="radarPlay" disabled aria-label="Play radar history">▶</button><input id="radarSlider" type="range" min="0" max="0" value="0" disabled aria-label="Radar history"><small id="radarTime">—</small><button id="radarCenter" aria-label="Center on selected location">◎</button><button id="radarLatest" aria-label="Show latest observation" disabled>Now</button></div><p id="radarStatus" class="muted" role="status">Loading radar…</p><small>Past observations only · <a href="https://www.rainviewer.com/">RainViewer</a> · gaps in coverage are not dry weather.</small></section><script type="module">
 const $=id=>document.getElementById(id), fmt=n=>n==null?'—':Math.round(n), codes={0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',71:'Light snow',73:'Snow',75:'Heavy snow',80:'Rain showers',81:'Rain showers',82:'Heavy showers',95:'Thunderstorm',96:'Thunderstorm with hail',99:'Thunderstorm with hail'};let seq=0;let radarCenter=[44.7722,17.191];let radarMap,radarFrames=[],radarLayer,radarHost,radarTimer,radarLoading=false;function centerRadar(lat,lon){radarCenter=[lat,lon];if(radarMap)radarMap.setView(radarCenter,7)}function stopRadar(){clearInterval(radarTimer);radarTimer=null;$('radarPlay').textContent='▶'}function showRadar(i){const f=radarFrames[i];if(!f||!radarMap)return;$('radarSlider').value=i;$('radarTime').textContent=new Date(f.time*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});if(radarLayer)radarMap.removeLayer(radarLayer);radarLayer=window.L.tileLayer(radarHost+f.path+'/256/{z}/{x}/{y}/2/1_1.png',{maxNativeZoom:7,maxZoom:7,opacity:.8,attribution:'<a href="https://www.rainviewer.com/">RainViewer</a>'}).addTo(radarMap);radarLayer.on('tileerror',()=>{$('radarStatus').textContent='Some radar tiles unavailable. Coverage may be incomplete.'});}async function initRadar(){if(radarLoading||radarMap)return;radarLoading=true;try{await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';s.onload=resolve;s.onerror=reject;document.head.append(s)});radarMap=window.L.map('radarMap',{minZoom:2,maxZoom:7,scrollWheelZoom:false,zoomControl:false}).setView(radarCenter,7);radarMarkers();window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:7,className:"sky-base-tiles",attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(radarMap);let d=await get('https://api.rainviewer.com/public/weather-maps.json');radarFrames=d.radar?.past||[];radarHost=d.host;if(!radarFrames.length||!radarHost)throw Error();$('radarSlider').max=radarFrames.length-1;$('radarSlider').disabled=false;$('radarPlay').disabled=false;$('radarLatest').disabled=false;$('radarStatus').textContent='Last two hours · times shown in device timezone';showRadar(radarFrames.length-1);$('radarSlider').oninput=e=>{stopRadar();showRadar(+e.target.value)};$('radarPlay').onclick=()=>{if(radarTimer){stopRadar();return}$('radarPlay').textContent='Ⅱ';radarTimer=setInterval(()=>showRadar((+$('radarSlider').value+1)%radarFrames.length),1800)};document.addEventListener('visibilitychange',()=>{if(document.hidden)stopRadar()})}catch{$('radarStatus').textContent='Radar unavailable. No precipitation conclusion can be drawn.';if(radarMap){radarMap.remove();radarMap=null;radarLayer=null}}finally{radarLoading=false}}const time=s=>s?.split('T')[1]||'—';const get=async u=>{let r=await fetch(u);if(!r.ok)throw Error('Data source unavailable');return r.json()};
 
@@ -174,10 +179,9 @@ function sunAlt(date,body){const observer=new astro.Observer(placeState.lat,plac
 function moonPaint(date){const canvas=$('moonSphere'),ctx=canvas.getContext('2d');if(!astro||!ctx)return;const phase=astro.MoonPhase(date)*Math.PI/180,sz=canvas.width,im=ctx.createImageData(sz,sz);const sx=Math.sin(phase),szLight=-Math.cos(phase);for(let j=0;j<sz;j++)for(let i=0;i<sz;i++){let x=(i+.5-sz/2)/(sz/2),y=(j+.5-sz/2)/(sz/2),q=x*x+y*y;if(q>=1)continue;let z=Math.sqrt(1-q),light=Math.max(0,x*sx+z*szLight),u=.5+Math.atan2(x,z)/(2*Math.PI),v=.5+Math.asin(y)/Math.PI;let gray=moonTexture?moonTexture.data[(Math.min(moonTexture.height-1,Math.floor(v*moonTexture.height))*moonTexture.width+Math.min(moonTexture.width-1,Math.floor(u*moonTexture.width)))*4]:205;const shade=.045+.94*Math.pow(light,.63),p=(j*sz+i)*4;im.data[p]=gray*shade;im.data[p+1]=gray*shade;im.data[p+2]=gray*shade*.98;im.data[p+3]=Math.min(255,(1-q)*sz*180)}ctx.putImageData(im,0,0)}
 let chartTextObserver=null;
 function fitSvgText(svg,w,h){if(chartTextObserver)chartTextObserver.disconnect();function fit(){const r=svg.getBoundingClientRect();if(!r.width||!r.height)return;const scale=(r.width/w)/(r.height/h);for(const t of svg.querySelectorAll('text')){const y=Number(t.getAttribute('y'));if(Number.isFinite(y))t.setAttribute('transform','translate(0 '+y+') scale(1 '+scale+') translate(0 '+(-y)+')')}}fit();if(typeof ResizeObserver!=='undefined'){chartTextObserver=new ResizeObserver(fit);chartTextObserver.observe(svg)}}
-// The vesica is a symbolic clock, not a literal projection of the celestial sphere.
+// HORIZON: a civil-day timeline. The eye is the intersection of two equal circles.
+// Celestial tracks are a time-based visual projection, not physical orbital trajectories.
 let horizonResize=null;
-const solarWrap=h=>((h%24)+24)%24;
-const clockLabel=h=>{const mins=Math.round(solarWrap(h)*60)%1440;return String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0')};
 function drawCelestial(p){
  if(!placeState||!p)return;lastSelected=p;
  const day=p.t.slice(0,10),today=weatherDetail?.now?.slice(0,10),isToday=day===today,stamp=p.t.includes('T')?p.t:isToday?weatherDetail.now:day+'T12:00';
@@ -186,66 +190,76 @@ function drawCelestial(p){
  $('celestialMeta').innerHTML='<div class="orientDate">'+weekday+' <span>'+shortDate(day)+'</span></div><div class="orientTime">'+(clock||season)+'</div>'+(clock?'<span class="orientSeason">'+season+'</span>':'');
  if(!astro||!Number.isFinite(date.getTime()))return;
  try{
- const A=astro,observer=new A.Observer(placeState.lat,placeState.lon,0);
- const frame=(body,d)=>{const eq=A.Equator(body,d,observer,true,true),hor=A.Horizon(d,observer,eq.ra,eq.dec,'normal'),hour=solarWrap(12+A.SiderealTime(d)+placeState.lon/15-eq.ra);return {hour,alt:hor.altitude,az:hor.azimuth}};
- const sunPos=frame(A.Body.Sun,date),moonPos=frame(A.Body.Moon,date),phase=Math.round((1-Math.cos(A.MoonPhase(date)*Math.PI/180))*50);
+ const A=astro,observer=new A.Observer(lat,placeState.lon,0),alt=(body,d)=>sunAlt(d,body);
+ const sunAltNow=alt(A.Body.Sun,date),moonAltNow=alt(A.Body.Moon,date);
  const el=$('orbit'),rect=el.getBoundingClientRect(),w=rect.width,h=rect.height;if(w<10||h<10)return;
- // Two equal circles, centers separated by exactly one radius.
- // Their intersection width is sqrt(3)*R and height is R.
- const cx=w/2,cy=h*.43,R=Math.min(w/(3*Math.sqrt(3)),(h-35)*.86),half=Math.sqrt(3)*R/2,left=cx-half,right=cx+half,top=cy-R/2,bottom=cy+R/2;
- const eye='M'+left+' '+cy+' A'+R+' '+R+' 0 0 1 '+right+' '+cy+' A'+R+' '+R+' 0 0 1 '+left+' '+cy+'Z';
- // A common clock track emerges tangentially from the upper circular arc.
- // Time advances right-to-left; the Moon's hour angle uses the same scale.
- const edgeDepth=Math.min(18,R*.23),curve=x=>{const d=Math.abs(x-cx);return d<=half?cy+R/2-Math.sqrt(Math.max(0,R*R-d*d)):cy+edgeDepth*(1-Math.exp(-(d-half)*Math.sqrt(3)/Math.max(1,edgeDepth)))};
- const margin=14,position=hour=>margin+(w-2*margin)*(24-solarWrap(hour))/24;
- const sunX=position(sunPos.hour),sunY=curve(sunX);
- const moonX=position(moonPos.hour),moonY=curve(moonX);
- let localClock;try{localClock=new Intl.DateTimeFormat('en-GB',{timeZone:placeState.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}catch{localClock=null}
- const label=d=>localClock?localClock.format(d):new Date(d.getTime()+(placeState.offset||0)*1000).toISOString().slice(11,16);
- let nextRise=null;try{const rise=A.SearchRiseSet(A.Body.Moon,observer,1,date,2);if(rise?.date)nextRise=rise.date}catch{}
- if(!nextRise){let prev=moonPos.alt;for(let i=1;i<=144;i++){const d=new Date(date.getTime()+i*20*60000),a=sunAlt(d,A.Body.Moon);if(prev<0&&a>=0){nextRise=new Date(d.getTime()-20*60000*a/(a-prev));break}prev=a}}
- let riseX=null,riseText='';if(nextRise){const diff=(nextRise-date)/3600000;riseText=label(nextRise)+(diff>=24?' +1d':'');riseX=position(frame(A.Body.Sun,nextRise).hour)}
- const key=seq+'|'+stamp+'|'+w.toFixed(1)+'|'+h.toFixed(1);
- if(orbitKey!==key){
- el.setAttribute('viewBox','0 0 '+w+' '+h);el.setAttribute('preserveAspectRatio','xMidYMid meet');
- let track='';for(let i=0;i<=120;i++){const x=margin+(w-2*margin)*i/120;track+=(i?'L':'M')+x+' '+curve(x)}
- let dots='',ticks='';for(let n=0;n<=24;n++){const x=margin+(w-2*margin)*n/24,hour=(24-n)%24;dots+='<circle cx="'+x+'" cy="'+curve(x)+'" r="'+(n%3===0?1.35:.65)+'" fill="#aac1d0" opacity="'+(n%3===0?.65:.3)+'"/>';if(n%6===0&&n!==24)ticks+='<text x="'+x+'" y="'+(cy+edgeDepth+13)+'" text-anchor="middle" font-size="9" fill="#80939e">'+String(hour).padStart(2,'0')+'</text>'}
- const daylight=sunPos.alt>=0,twilight=sunPos.alt<8&&sunPos.alt>=-8;
- const sky=daylight?(twilight?['#b06e50','#d4aa77','#263747']:['#46768e','#a2c2c9','#d9d6ba']):twilight?['#101c3c','#51465f','#a56b55']:['#070e20','#152d53','#294366'];
- const earth=daylight?(season==='Winter'?'#29383c':season==='Summer'?'#253d32':'#344336'):'#101b29';
- const gy=cy+R*.15,treeH=R*.49,tx=cx,ty=gy-treeH,stroke=daylight?'#1d292b':'#778697';
- // A single branching silhouette, with deciduous seasonal foliage.
- let branches='<path d="M0 0 Q-1 -19 0 -34 M0 -15 Q-9 -22 -13 -28 M0 -21 Q9 -26 14 -34 M-9 -24 L-16 -35 M8 -27 L6 -39 M0 -29 L-4 -40 M13 -33 L20 -39" fill="none" stroke="'+stroke+'" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>';
- if(season!=='Winter'){const leaf=season==='Spring'?'#98bd84':season==='Summer'?'#72966b':'#c58c55';const opacity=season==='Spring'?.65:season==='Summer'?.88:.7;for(const [x,y,r] of [[-13,-32,4],[-17,-37,3],[-4,-39,4],[7,-37,4],[14,-34,5],[20,-39,3],[-7,-27,4],[5,-28,4]])branches+='<ellipse cx="'+x+'" cy="'+y+'" rx="'+r+'" ry="'+(r*.72)+'" fill="'+leaf+'" opacity="'+opacity+'"/>'}
- const angle=sunPos.az*Math.PI/180,shadowLen=Math.min(R*.49,Math.max(R*.09,treeH*.22/Math.max(.12,Math.tan(Math.max(0,sunPos.alt)*Math.PI/180))));
- // Horizontal sundial plane: north is up, east right. Shadow opposes solar azimuth.
- const shx=-Math.sin(angle)*shadowLen,shy=Math.cos(angle)*shadowLen*.30;
- const dialR=R*.39,dialY=gy+R*.045;let dial='';
- for(let n=0;n<12;n++){const a=n*Math.PI/6;dial+='<circle cx="'+(cx+Math.sin(a)*dialR)+'" cy="'+(dialY-Math.cos(a)*dialR*.28)+'" r=".7" fill="#c7d8d7" opacity=".48"/>'}
- const shadow=daylight?'<path d="M'+cx+' '+gy+' L'+(cx+shx)+' '+(gy+shy)+'" stroke="#071017" stroke-opacity=".76" stroke-width="'+Math.max(1.2,R*.032)+'" stroke-linecap="round"/><circle cx="'+(cx+shx)+'" cy="'+(gy+shy)+'" r="1.1" fill="#e0c899" opacity=".8"/>':'';
- const sunGlow=daylight?'<ellipse cx="'+sunX+'" cy="'+sunY+'" rx="'+(R*.9)+'" ry="'+(R*.65)+'" fill="url(#eyeGlow)"/>':'';
- const riseMark=riseX===null?'':'<path d="M'+riseX+' '+(curve(riseX)+3)+'v5" stroke="#b3c9de" stroke-opacity=".7" stroke-width=".8"/>';
- el.innerHTML='<defs><clipPath id="vesicaClip"><path d="'+eye+'"/></clipPath><linearGradient id="vesicaSky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="'+sky[0]+'"/><stop offset=".62" stop-color="'+sky[1]+'"/><stop offset="1" stop-color="'+sky[2]+'"/></linearGradient><radialGradient id="eyeGlow"><stop stop-color="#fff1c7" stop-opacity=".76"/><stop offset=".48" stop-color="#ffdb9a" stop-opacity=".25"/><stop offset="1" stop-color="#ffe5b1" stop-opacity="0"/></radialGradient><linearGradient id="vesicaEarth" x1="0" y1="0" x2="0" y2="1"><stop stop-color="'+earth+'"/><stop offset="1" stop-color="#080e13"/></linearGradient></defs>'+
- '<path d="'+track+'" fill="none" stroke="#94aab8" stroke-opacity=".18" stroke-width=".8"/>'+
- '<g clip-path="url(#vesicaClip)"><rect x="'+left+'" y="'+top+'" width="'+(2*half)+'" height="'+R+'" fill="url(#vesicaSky)"/>'+sunGlow+
- '<path d="M'+left+' '+(gy+R*.02)+' Q'+cx+' '+(gy-R*.12)+' '+right+' '+(gy+R*.02)+' V'+bottom+' H'+left+'Z" fill="url(#vesicaEarth)"/>'+
- '<ellipse cx="'+cx+'" cy="'+dialY+'" rx="'+dialR+'" ry="'+(dialR*.28)+'" fill="none" stroke="#c8dbda" stroke-opacity=".2" stroke-width=".65"/>'+dial+shadow+
- '<g transform="translate('+tx+' '+gy+') scale('+(treeH/40)+')">'+branches+'</g></g>'+
- '<path d="'+eye+'" fill="none" stroke="#b6cbd1" stroke-opacity=".6" stroke-width=".9"/>'+
- dots+riseMark+ticks+
- '<text x="'+cx+'" y="'+(bottom+16)+'" fill="#d5e0e5" font-size="12" text-anchor="middle" font-weight="400">'+clockLabel(sunPos.hour)+'</text>'+
- '<text x="'+cx+'" y="'+(bottom+28)+'" fill="#80939e" font-size="8" text-anchor="middle" letter-spacing=".8">SOLAR TIME</text>'+
- '<text x="'+(w-12)+'" y="'+(h-8)+'" fill="#aebfce" font-size="10" text-anchor="end">'+(riseText?'☾ '+riseText+' · ':'☾ ')+phase+'%</text>';
- orbitKey=key;
+ const key=seq+'|'+stamp+'|'+w.toFixed(1)+'|'+h.toFixed(1);if(orbitKey===key)return
+ const f=new Intl.DateTimeFormat('en-GB',{timeZone:placeState.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ const hour=d=>{const parts=Object.fromEntries(f.formatToParts(d).map(v=>[v.type,v.value]));return +parts.hour+(+parts.minute)/60};
+ const dayStart=localDate(day+'T00:00'),nextDay=new Date(Date.parse(day+'T12:00:00Z')+86400000).toISOString().slice(0,10),dayEnd=localDate(nextDay+'T00:00');
+ const map=t=>w*clamp(t,0,24)/24;
+ // Use the weather provider's dated sunrise/sunset if present, else Astronomy Engine.
+ const i=weatherDetail?.w?.time?.indexOf(day)??-1,wd=weatherDetail?.w;
+ const validTime=t=>typeof t==='string'&&t.includes('T')&&Number.isFinite(localDate(t).getTime());
+ let rise=i>=0&&validTime(wd.sunrise?.[i])?localDate(wd.sunrise[i]):null,set=i>=0&&validTime(wd.sunset?.[i])?localDate(wd.sunset[i]):null;
+ if(!rise){try{const v=A.SearchRiseSet(A.Body.Sun,observer,1,dayStart,1.1);if(v?.date&&v.date<dayEnd)rise=v.date}catch{}}
+ if(!set){try{const v=A.SearchRiseSet(A.Body.Sun,observer,-1,dayStart,1.1);if(v?.date&&v.date<dayEnd)set=v.date}catch{}}
+ const atStart=alt(A.Body.Sun,new Date(dayStart.getTime()+60000))>=0;
+ // Build each visible daylight interval, including midnight-crossing and polar conditions.
+ const changes=[];if(rise&&rise>=dayStart&&rise<dayEnd)changes.push({t:hour(rise),light:true});if(set&&set>=dayStart&&set<dayEnd)changes.push({t:hour(set),light:false});changes.sort((a,b)=>a.t-b.t);
+ let intervals=[],lit=atStart,start=0;for(const event of changes){if(lit&&event.t>start)intervals.push([start,event.t]);lit=event.light;start=event.t}if(lit&&start<24)intervals.push([start,24]);
+ // At ordinary latitudes the sole lens spans sunrise to sunset. Equal circles
+ // overlap more or less depending on available strip height, never distorted.
+ const cy=h*.46,maxSag=Math.max(8,Math.min(h*.33,60)),lens=intervals.map(([a,b])=>{
+ const left=map(a),right=map(b),cx=(left+right)/2,half=(right-left)/2,sag=Math.min(maxSag,half*.48),R=(half*half+sag*sag)/(2*Math.max(.01,sag)),d=R-sag;
+ const upper=x=>cy+d-Math.sqrt(Math.max(0,R*R-(x-cx)**2)),lower=x=>cy-d+Math.sqrt(Math.max(0,R*R-(x-cx)**2));
+ return {left,right,cx,half,sag,R,d,upper,lower,path:'M'+left+' '+cy+' A'+R+' '+R+' 0 0 1 '+right+' '+cy+' A'+R+' '+R+' 0 0 1 '+left+' '+cy+'Z'};
+ }).filter(v=>v.half>.3);
+ // Outside the lens the two tracks return smoothly toward the dark horizon.
+ const track=(x,upper)=>{const inside=lens.find(q=>x>=q.left&&x<=q.right);if(inside)return upper?inside.upper(x):inside.lower(x);let nearest=Infinity;for(const q of lens)nearest=Math.min(nearest,Math.abs(x-q.left),Math.abs(x-q.right));const bend=Number.isFinite(nearest)?Math.min(h*.12,12)*(1-Math.exp(-nearest/Math.max(5,w*.07))):h*.075;return cy+(upper?bend:-bend)};
+ const sunX=map(hour(date)),sunY=track(sunX,true);
+ let nextRise=null;try{const v=A.SearchRiseSet(A.Body.Moon,observer,1,date,2);if(v?.date)nextRise=v.date}catch{}
+ let moonDate=date,moonX=sunX,future=false,moonVisible=moonAltNow>=0;
+ if(!moonVisible&&nextRise&&nextRise>=dayStart&&nextRise<dayEnd){moonDate=nextRise;moonX=map(hour(nextRise));future=true;moonVisible=true}
+ const moonY=track(moonX,false),phase=Math.round((1-Math.cos(A.MoonPhase(moonDate)*Math.PI/180))*50);
+ const daylight=sunAltNow>=0,twilight=clamp((sunAltNow+12)/24,0,1),warm=daylight&&sunAltNow<12;
+ const skyColor=daylight?(warm?'#c18c62':'#608ca5'):'#172b48',glow=daylight?(warm?'#ffd0a0':'#dceeea'):'#7085a9';
+ let defs='',fields='',arcs='',points='',labels='';
+ const noise=k=>{const v=Math.sin(k*127.1+311.7)*43758.5453;return v-Math.floor(v)};
+ // A single generative outline; several shapes interpolate with identical vertex counts.
+ function skyline(q,mode){let path='';for(let j=0;j<=80;j++){const t=j/80,x=q.left+(q.right-q.left)*t,env=Math.sin(Math.PI*t),base=cy+q.sag*.20;let form;
+ if(mode===0)form=.12*Math.sin(t*10+.7)+.11*Math.sin(t*19+1.6);
+ else if(mode===1)form=(t>.17&&t<.25?.29:t>.27&&t<.37?.48:t>.40&&t<.47?.20:t>.57&&t<.67?.40:t>.70&&t<.75?.24:0)+.045*Math.sin(t*15);
+ else if(mode===2){const peaks=[.22,.46,.68,.83];form=peaks.reduce((a,b)=>Math.max(a,Math.max(0,1-Math.abs(t-b)/.048)*.45),0)+.08*Math.sin(t*8)}
+ else form=.13*Math.sin(t*12+3)+.19*Math.sin(t*5);
+ const y=base-q.sag*env*(.15+form);path+=(j?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)}
+ return path+'L'+q.right+' '+(cy+q.sag+1)+'L'+q.left+' '+(cy+q.sag+1)+'Z'}
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ lens.forEach((q,k)=>{
+ const id='dayLens'+k,light='solarLight'+k;const shapes=[0,1,2,3,0].map(v=>skyline(q,v));
+ defs+='<clipPath id="'+id+'"><path d="'+q.path+'"/></clipPath><radialGradient id="'+light+'" gradientUnits="userSpaceOnUse" cx="'+sunX+'" cy="'+sunY+'" r="'+Math.max(28,q.half*1.5)+'"><stop stop-color="'+glow+'" stop-opacity="'+(daylight?.91:twilight*.12)+'"/><stop offset=".32" stop-color="'+skyColor+'" stop-opacity="'+(daylight?.8:.20)+'"/><stop offset="1" stop-color="#101c2f" stop-opacity=".10"/></radialGradient>';
+ fields+='<g clip-path="url(#'+id+')"><path d="'+q.path+'" fill="'+skyColor+'" opacity="'+(daylight?.23:.15)+'"/><path d="'+q.path+'" fill="url(#'+light+')"/><path d="'+shapes[0]+'" fill="#080e13" fill-opacity=".84" stroke="#adcad0" stroke-opacity="'+(daylight?.28:.16)+'" stroke-width=".55" stroke-linejoin="round">'+(reduced?'':'<animate attributeName="d" dur="36s" repeatCount="indefinite" values="'+shapes.join(';')+'"/>')+'</path></g>';
+ });
+ for(const upper of [true,false]){
+ let d='';for(let j=0;j<=160;j++){const x=w*j/160;d+=(j?'L':'M')+x.toFixed(2)+' '+track(x,upper).toFixed(2)}
+ arcs+='<path d="'+d+'" fill="none" stroke="'+(upper?'#c1bca5':'#7d9cbf')+'" stroke-opacity=".19" stroke-width=".7"/>';
+ for(let j=0;j<44;j++){const seed=j+(upper?1:92),x=w*noise(seed),y=track(x,upper),r=.28+noise(seed+201)*1.05,op=.13+noise(seed+303)*.58,dur=2.7+noise(seed+405)*5.8;
+ points+='<circle class="orbitSpark" cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+(upper?'#f4ddb3':'#bdd6ef')+'" opacity="'+op+'" style="--spark:'+op+';animation-duration:'+dur+'s;animation-delay:-'+noise(seed+501)*dur+'s"/>'}
  }
- const sun=$('sunDisc');sun.hidden=false;sun.style.left=(sunX/w*100)+'%';sun.style.top=(sunY/h*100)+'%';sun.style.opacity=sunPos.alt>=0?'1':'.32';
- const moon=$('moonSphere');moon.style.visibility='visible';moon.style.left=(moonX/w*100)+'%';moon.style.top=(moonY/h*100)+'%';moon.style.opacity=moonPos.alt>=0?'1':'.38';moonPaint(date);
- moon.setAttribute('aria-label','Moon '+phase+' percent illuminated; '+(moonPos.alt>=0?'above':'below')+' horizon'+(riseText?'; next rise '+riseText:''));
- el.setAttribute('aria-label','Symbolic vesica solar clock. Apparent solar time '+clockLabel(sunPos.hour)+'; solar altitude '+Math.round(sunPos.alt)+' degrees. Shared track shows reversed solar and lunar hour angles, not physical altitudes. '+moon.getAttribute('aria-label')+'. Shadow direction follows solar azimuth; length compressed.');
+ // Sparse clock labels, not a tick grid. Real sunrise and sunset define the lens.
+ for(const t of [0,6,12,18,24]){const x=map(t);labels+='<text x="'+clamp(x,10,w-10)+'" y="'+(h-19)+'" fill="#82939d" font-size="9" text-anchor="middle">'+String(t).padStart(2,'0')+'</text>'}
+ const riseText=nextRise?f.format(nextRise)+(nextRise>=dayEnd?' +':''):'—';
+ el.setAttribute('viewBox','0 0 '+w+' '+h);el.setAttribute('preserveAspectRatio','xMidYMid meet');
+ el.innerHTML='<defs>'+defs+'</defs>'+fields+arcs+points+labels+'<text x="'+(w-10)+'" y="'+(h-3)+'" fill="#a3b4c2" font-size="9" text-anchor="end">☾ '+riseText+' · '+phase+'%</text>';
+ const sun=$('sunDisc');sun.hidden=false;sun.style.left=(sunX/w*100)+'%';sun.style.top=(sunY/h*100)+'%';sun.style.opacity=daylight?'1':'.23';sun.style.boxShadow=daylight?'':'none';
+ const moon=$('moonSphere');moon.style.visibility=moonVisible?'visible':'hidden';moon.style.left=(moonX/w*100)+'%';moon.style.top=(moonY/h*100)+'%';moon.style.opacity=future?'.62':'1';if(moonVisible)moonPaint(moonDate);
+ moon.setAttribute('aria-label','Moon '+phase+' percent illuminated; '+(future?'upcoming rise '+riseText:moonVisible?'above horizon':'below horizon'));
+ el.setAttribute('aria-label','24-hour local timeline. Daylight lens width follows sunrise and sunset. '+(rise?'Sunrise '+f.format(rise)+'. ':'')+(set?'Sunset '+f.format(set)+'. ':'')+'Moonrise '+riseText+'. Celestial tracks are symbolic; skyline is generative.');
+ orbitKey=key;
  if(!horizonResize&&typeof ResizeObserver!=='undefined'){horizonResize=new ResizeObserver(()=>{if(lastSelected)drawCelestial(lastSelected)});horizonResize.observe($('horizon'))}
- }catch(e){console.warn('Vesica solar clock',e)}
+ }catch(e){console.warn('Horizon daylight lens',e)}
 }
-async function setupAstronomy(){try{astro=await import('https://esm.sh/astronomy-engine@2.1.19');if(lastSelected)drawCelestial(lastSelected)}catch{}try{const img=new Image();img.crossOrigin='anonymous';img.src='https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/lroc_color_2k.jpg';await img.decode();const a=document.createElement('canvas');a.width=512;a.height=256;const ctx=a.getContext('2d');ctx.drawImage(img,0,0,512,256);moonTexture=ctx.getImageData(0,0,512,256);if(lastSelected)drawCelestial(lastSelected)}catch{}} 
+async function setupAstronomy(){try{astro=await import('https://esm.sh/astronomy-engine@2.1.19');if(lastSelected)drawCelestial(lastSelected)}catch{}try{const img=new Image();img.crossOrigin='anonymous';img.src='https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/lroc_color_2k.jpg';await img.decode();const a=document.createElement('canvas');a.width=512;a.height=256;const ctx=a.getContext('2d');ctx.drawImage(img,0,0,512,256);moonTexture=ctx.getImageData(0,0,512,256);orbitKey='';if(lastSelected)drawCelestial(lastSelected)}catch{}} 
 // Practical guidance is forecast-derived. Human play is optional, never inferred from the person.
 let humanPlayKey='',humanPlayIndex=0;
 function humanSignals(p){
