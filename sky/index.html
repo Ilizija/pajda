@@ -30,7 +30,7 @@ let skyFrame=0;
 function animateSky(svg){
  cancelAnimationFrame(skyFrame);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- const fields=[['rainTexture','patternTransform',0,11,100],['snowTexture','patternTransform',0,3,100],['windSheen','gradientTransform',110/5.5,65/5.5,5.5],['gustSheen','gradientTransform',-150/3.2,85/3.2,3.2]].map(([id,attr,vx,vy,period])=>({node:svg.querySelector('#'+id),attr,vx,vy,period})).filter(p=>p.node);
+ const fields=[['rainTexture','patternTransform',0,11,100],['snowTexture','patternTransform',0,3,100],['windSheen','gradientTransform',110/18,65/18,18],['gustSheen','gradientTransform',-150/10,85/10,10]].map(([id,attr,vx,vy,period])=>({node:svg.querySelector('#'+id),attr,vx,vy,period})).filter(p=>p.node);
  let last=0,elapsed=0;
  function frame(now){
   if(!svg.isConnected)return;
